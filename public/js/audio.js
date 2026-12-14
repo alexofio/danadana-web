@@ -1,0 +1,131 @@
+// Sound: short touch sounds and one looping background per scene (made in ElevenLabs, 15 Dec 2026).
+// Web Audio, started by the player's first tap (phones refuse sound before that). Everything fails silent: a missing
+// file or a phone without Web Audio just means no sound. The player's choice is kept in dd_sound.
+const KEY = 'dd_sound';
+const SFX = {
+  kick: 'audio/kick.mp3', head: 'audio/head.mp3', bounce: 'audio/bounce.mp3', trick: 'audio/trick.mp3', whistle: 'audio/whistle.mp3',
+  // Four marimba chimes, lowest to highest: a run of perfect touches climbs through them.
+  perfect: ['audio/perfect-1.mp3', 'audio/perfect-2.mp3', 'audio/perfect-3.mp3', 'audio/perfect-4.mp3'],
+};
+// Four takes of each scene's background. A round gets a take it did not have last time, started at a random point.
+// `loop` is the exact loop length in seconds: each file is the loop plus its own first 0.6 s again, and we loop
+// from LEAD to LEAD + loop, so the join never touches the silence an MP3 carries at its edges.
+const LEAD = 0.15;
+const LONG = 28, SHORT = 23.000249;
+const AMBIENT = {
+  mtaani: [LONG, LONG, SHORT, LONG].map((loop, i) => ({ url: `audio/amb-mtaani-${i + 1}.mp3`, loop })),
+  ufukweni: [SHORT, LONG, SHORT, LONG].map((loop, i) => ({ url: `audio/amb-ufukweni-${i + 1}.mp3`, loop })),
+  uwanjani: [LONG, LONG, LONG, LONG].map((loop, i) => ({ url: `audio/amb-uwanjani-${i + 1}.mp3`, loop })),
+};
+const LEVEL = { kick: 0.9, head: 0.75, bounce: 0.8, perfect: 0.4, trick: 0.5, whistle: 0.45, ambient: 0.55 };
+
+let ctx = null;
+let master = null;
+const buffers = new Map(); // url → AudioBuffer, or a promise of one
+const lead = new Map(); // url → seconds of silence before the sound starts (skipped, so a touch is heard at once)
+const lastTake = {}; // scene → the take its last round had
+let amb = null; // { url, src, gain }
+
+export function soundWanted() {
+  try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; }
+}
+export function setSound(on) {
+  try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch {}
+  if (master) master.gain.value = on ? 1 : 0;
+  if (!on) stopAmbient();
+}
+
+// Call from a tap. Makes the audio context (once) and fetches the touch sounds.
+export function unlock() {
+  if (!soundWanted()) return;
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try { ctx = new AC(); } catch { return; }
+    master = ctx.createGain();
+    master.connect(ctx.destination);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend().catch(() => {}); else if (soundWanted()) ctx.resume().catch(() => {}); });
+    Object.values(SFX).flat().forEach(load);
+  }
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+}
+
+function load(url) {
+  if (!buffers.has(url)) {
+    buffers.set(url, fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('missing'))))
+      .then((d) => new Promise((ok, no) => ctx.decodeAudioData(d, ok, no)))
+      .then((b) => { buffers.set(url, b); lead.set(url, firstSound(b)); return b; })
+      .catch(() => { buffers.set(url, null); return null; }));
+  }
+  return Promise.resolve(buffers.get(url));
+}
+
+function firstSound(b) {
+  const d = b.getChannelData(0), n = Math.min(d.length, Math.floor(b.sampleRate * 0.2));
+  for (let i = 0; i < n; i++) if (d[i] > 0.01 || d[i] < -0.01) return Math.max(0, i / b.sampleRate - 0.002);
+  return 0;
+}
+
+// Play a touch sound now. vol 0..1 scales its level; kicks vary a little in pitch so they don't sound stamped out.
+export function play(name, vol = 1, run = 1) {
+  if (!ctx || !soundWanted()) return;
+  let url = SFX[name], rate = 1;
+  if (Array.isArray(url)) {
+    // run = perfect touches in a row: 1,2,3,4 play the four chimes in turn, then round again a little higher each time.
+    const k = Math.max(0, run - 1);
+    rate = 1 + Math.min(3, Math.floor(k / url.length)) * 0.06;
+    url = url[k % url.length];
+  } else if (name === 'kick' || name === 'head' || name === 'bounce') rate = 0.94 + Math.random() * 0.12;
+  const b = buffers.get(url);
+  if (!b || typeof b.then === 'function') return; // not loaded yet: skip, never late
+  const src = ctx.createBufferSource();
+  src.buffer = b;
+  src.playbackRate.value = rate;
+  const g = ctx.createGain();
+  g.gain.value = Math.max(0, Math.min(1, vol)) * (LEVEL[name] ?? 0.7);
+  src.connect(g).connect(master);
+  src.start(0, lead.get(url) || 0);
+}
+
+// The scene's background sound, looping, faded in. Skipped on data-saver and 2G (the largest sound files).
+export async function startAmbient(env) {
+  if (!ctx || !soundWanted()) return;
+  const c = navigator.connection;
+  if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) return;
+  const takes = AMBIENT[env];
+  if (!takes) return;
+  let i = Math.floor(Math.random() * takes.length);
+  if (i === lastTake[env]) i = (i + 1 + Math.floor(Math.random() * (takes.length - 1))) % takes.length;
+  lastTake[env] = i;
+  const { url, loop } = takes[i];
+  stopAmbient();
+  for (const list of Object.values(AMBIENT)) for (const t of list) if (t.url !== url) buffers.delete(t.url); // keep one long sound in memory, not twelve
+  const mine = (amb = { url, src: null, gain: null });
+  const b = await load(url);
+  if (!b || amb !== mine) return; // missing, or the player has moved on
+  const src = ctx.createBufferSource();
+  src.buffer = b;
+  src.loop = true;
+  src.loopStart = LEAD;
+  src.loopEnd = Math.min(LEAD + loop, b.duration);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, ctx.currentTime);
+  g.gain.linearRampToValueAtTime(LEVEL.ambient, ctx.currentTime + 1.2);
+  src.connect(g).connect(master);
+  src.start(0, LEAD + Math.random() * (loop - 1));
+  mine.src = src;
+  mine.gain = g;
+}
+export function stopAmbient() {
+  const a = amb;
+  amb = null;
+  if (!a || !a.src || !ctx) return;
+  try {
+    a.gain.gain.cancelScheduledValues(ctx.currentTime);
+    a.gain.gain.setValueAtTime(a.gain.gain.value, ctx.currentTime);
+    a.gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.4);
+    a.src.stop(ctx.currentTime + 0.45);
+  } catch {}
+}
+// For the automated checks only.
+export const debugState = () => ({ ctx: ctx ? ctx.state : null, loaded: [...buffers].filter(([, b]) => b && typeof b.then !== 'function').map(([u]) => u), ambient: amb ? amb.url : null, playing: !!(amb && amb.src) });

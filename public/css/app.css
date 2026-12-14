@@ -185,3 +185,5 @@ body {
 .env .tag.free { background: var(--gold); color: var(--gold-ink); }
 .env[disabled] { opacity: 1; color: #fff; }
 .env[disabled]::before { background: linear-gradient(90deg, rgba(11, 18, 40, 0.9), rgba(11, 18, 40, 0.55)); }
+
+.toggles { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }

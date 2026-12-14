@@ -24,3 +24,11 @@ Local test hook: `?bot=25` plays 25 perfect touches (localhost only).
 Deploy: connect this repo in Cloudflare Workers Builds once the zone danadana.co.tz is active in the account;
 the custom domains in `wrangler.jsonc` then get their DNS records and certificates. Hidden from search engines
 (`noindex` and `robots.txt`) until launch.
+
+## Sound
+
+`public/js/audio.js` plays the sounds in `public/audio/` (made in ElevenLabs, 15 Dec 2026) with Web Audio, started by the player's first tap.
+
+- Touch sounds: `kick`, `head`, `bounce`, `trick`, `whistle`, and four marimba chimes `perfect-1..4` (lowest to highest) that a run of perfect touches climbs through.
+- Background: four takes per scene, `amb-{mtaani,ufukweni,uwanjani}-{1..4}.mp3`. A round plays a take it did not have last time, from a random point. Each file is the loop plus its first 0.6 s again; the loop length lives in `audio.js`. Skipped on data-saver and 2G.
+- The "Sauti" switch on the home screen turns it all off (`dd_sound`). Sound never touches the rules or the score.

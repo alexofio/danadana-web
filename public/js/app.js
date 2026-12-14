@@ -1,5 +1,6 @@
 import { Game } from './game.js';
 import { mountScene, unmountScene, motionWanted, setMotion } from './scenes.js';
+import * as snd from './audio.js';
 import { STRINGS, getLang, setLang } from './i18n.js';
 import { api, token, setToken } from './api.js';
 
@@ -31,6 +32,14 @@ function showMotion() {
   const s = document.createElement('b');
   s.textContent = t(on ? 'on' : 'off');
   b.append(s);
+  const so = snd.soundWanted();
+  const sb = $('#btnSound');
+  sb.setAttribute('aria-pressed', String(so));
+  sb.innerHTML = '';
+  sb.append(`${t('sound')}: `);
+  const s2 = document.createElement('b');
+  s2.textContent = t(so ? 'on' : 'off');
+  sb.append(s2);
 }
 
 function bestKey(e) {
@@ -78,6 +87,8 @@ function start(opts = {}) {
   last = ranked ? 'ranked' : 'practice';
   show('game');
   mountScene($('#stage'), playEnv);
+  snd.unlock(); // start() always follows a tap, which is when a phone allows sound
+  snd.startAmbient(playEnv);
   $('#result').classList.remove('on');
   $('#resErr').textContent = '';
   $('#btnRetry').hidden = true;
@@ -87,6 +98,7 @@ function start(opts = {}) {
     seed: ranked ? ranked.seed : newSeed(),
     bot: botOption(),
     labels: { perfect: t('perfect'), clean: t('clean'), trick: t('trick') },
+    onSound: snd.play,
     onHud: ({ score, touches, mult }) => {
       $('#hudScore').textContent = score;
       $('#hudTouches').textContent = touches;
@@ -111,7 +123,7 @@ function start(opts = {}) {
       if (isLocal) window.__lastRound = r; // read by the automated checks
     },
   });
-  if (isLocal) window.__game = game;
+  if (isLocal) { window.__game = game; window.__snd = snd; }
 }
 
 // ---------- ranked rounds ----------
@@ -237,6 +249,7 @@ $('#btnBoard').addEventListener('click', openBoard);
 $('#brdBack').addEventListener('click', () => { show('home'); showAccount(); });
 $('#btnBack').addEventListener('click', () => {
   unmountScene($('#stage'));
+  snd.stopAmbient();
   if (game) game.destroy();
   game = null;
   show('home');
@@ -244,6 +257,11 @@ $('#btnBack').addEventListener('click', () => {
 });
 $('#btnMotion').addEventListener('click', () => {
   setMotion(!motionWanted());
+  showMotion();
+});
+$('#btnSound').addEventListener('click', () => {
+  snd.setSound(!snd.soundWanted());
+  if (snd.soundWanted()) snd.unlock();
   showMotion();
 });
 

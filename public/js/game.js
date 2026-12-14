@@ -21,6 +21,7 @@ export class Game {
     this.seed = opts.seed;
     this.onEnd = opts.onEnd || (() => {});
     this.onHud = opts.onHud || (() => {});
+    this.onSound = opts.onSound || (() => {}); // (name, volume 0..1, run): looks and sound stay out of the rules
     this.labels = opts.labels || {};
     this.skin = opts.skin || '#8d5a3b';
     this.kit = opts.kit || '#FDBC02';
@@ -138,6 +139,9 @@ export class Game {
       const cx = (step.x / 1000) * this.w, cy = ZONE_Y[step.zone] * this.h, size = this.h * 0.024;
       this.ball.kick(step.zone, this.sched.step(this.n + 1).x - step.x, res.trick);
       if (step.zone !== 2) this.fx.puff((this.playerX / 1000) * this.w, this.h * GROUND, size, res.trick ? 1 : 0.55);
+      this.onSound(step.zone === 2 ? 'head' : 'kick', 1);
+      if (res.trick) this.onSound('trick', 1);
+      if (res.perfect) this.onSound('perfect', 1, res.streak); // streak = perfect touches in a row, this one included
       if (res.trick) this.fx.sparks(cx, cy, size, '#ff5fa2', 12);
       else if (res.perfect) this.fx.sparks(cx, cy, size, '#FDBC02', 8);
     }
@@ -155,8 +159,12 @@ export class Game {
       // looks: from here the ball is loose. Take its place and speed now, then let it fall, bounce and roll.
       const t = this.now(), a = this.ballAt(t), b = this.ballAt(t - 16);
       const px = (v) => (v / 1000) * this.w;
-      this.loose = { x: px(a.x), y: a.y * this.h, vx: (px(a.x) - px(b.x)) / 0.016, vy: (a.y - b.y) * this.h / 0.016, rest: false };
+      // A dropped ball is already at the ground when the round ends: start it just above, still coming down, so it lands and bounces.
+      const r = Math.max(10, this.w * 0.045), floor = this.h * GROUND - r;
+      const vy = ((a.y - b.y) * this.h) / 0.016;
+      this.loose = { x: px(a.x), y: Math.min(a.y * this.h, floor - this.h * 0.03), vx: (px(a.x) - px(b.x)) / 0.016, vy: reason === 'drop' ? Math.max(vy, this.h * 1.0) : vy, rest: false };
     }
+    this.onSound('whistle', 1);
     this.state = 'over';
     this.endReason = reason;
     this.endWall = performance.now();
@@ -283,6 +291,7 @@ export class Game {
           if (L.vy > h * 0.12) {
             this.fx.puff(L.x, gy, r * 1.5, Math.min(1.8, L.vy / (h * 0.6)), Math.sign(L.vx));
             this.ball.squash = Math.min(1, L.vy / (h * 0.9));
+            this.onSound('bounce', Math.min(1, L.vy / (h * 0.9)));
             L.vy = -L.vy * 0.46;
             L.vx *= 0.78;
             if (Math.abs(L.vx) < w * 0.12) L.vx = (L.vx >= 0 ? 1 : -1) * w * (0.12 + Math.random() * 0.1); // it never lands dead: it rolls away
