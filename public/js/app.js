@@ -217,6 +217,7 @@ async function openBoard() {
 
 document.querySelectorAll('[data-env]').forEach((b) =>
   b.addEventListener('click', () => {
+    if (b.disabled) return; // free practice is on the street only; the other places are played in ranked rounds
     env = b.dataset.env;
     document.querySelectorAll('[data-env]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     showBest();

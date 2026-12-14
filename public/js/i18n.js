@@ -3,7 +3,9 @@
 export const STRINGS = {
   sw: {
     tagline: 'Piga danadana. Usidondoshe mpira.',
-    choose: 'Chagua uwanja',
+    choose: 'Viwanja',
+    tag_free: 'Mazoezi bure',
+    tag_ranked: 'Mashindano tu',
     mtaani: 'Mtaani',
     ufukweni: 'Ufukweni',
     uwanjani: 'Uwanjani',
@@ -129,7 +131,9 @@ export const STRINGS = {
   },
   en: {
     tagline: 'Keep it up. Don’t drop the ball.',
-    choose: 'Choose where to play',
+    choose: 'Places',
+    tag_free: 'Free practice',
+    tag_ranked: 'Ranked only',
     mtaani: 'The street',
     ufukweni: 'The beach',
     uwanjani: 'The stadium',
