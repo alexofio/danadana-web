@@ -4,11 +4,10 @@
 import { makeSchedule, judge, scoreLog, multiplierFor, RULES } from './sim.js';
 import { drawPlayer, drawPlayerShadow, GROUND } from './scenes.js';
 import { Ball, Fx, LOOK, ballShadow } from './fx.js';
+import { Mover } from './player.js';
 
 const FONT = 'Montserrat, system-ui, sans-serif';
 
-const ZONE_Y = [0.78, 0.7, 0.585]; // where the ball meets the foot, knee and forehead of the player picture (share of canvas height; looks only, not rules)
-const KICK_MS = 320; // how long a touch pose is held
 const COUNTDOWN_MS = 3000;
 const SWIPE_PX = 28;
 const SWIPE_WAIT_MS = 130;
@@ -33,8 +32,7 @@ export class Game {
     this.streak = 0;
     this.state = 'countdown';
     this.playerX = 500;
-    this.pose = 3;
-    this.kickAt = -1e9;
+    this.mover = new Mover(500); // how the player moves (looks only)
     this.look = LOOK[this.env] || LOOK.mtaani;
     this.ball = new Ball();
     this.ball.wz = 2; // the first ball turns lazily as it drops
@@ -56,6 +54,7 @@ export class Game {
     canvas.addEventListener('pointercancel', this._up);
     window.addEventListener('resize', this._resize);
     this.resize();
+    this.setUp(); // the player picks his move for the first ball
     this.wall0 = performance.now();
     this.loop = this.loop.bind(this);
     this.raf = requestAnimationFrame(this.loop);
@@ -80,6 +79,12 @@ export class Game {
     this.dpr = dpr;
   }
 
+  // Looks only: the player chooses a move for the coming touch, and that decides how high the ball is met.
+  setUp() {
+    const step = this.sched.step(this.n);
+    this.aimY = this.mover.plan(step.zone, step.trick, step.x, this.w, this.h, Math.max(10, this.w * 0.045));
+  }
+
   // Round clock in ms. Starts at zero when the countdown ends.
   now() {
     return performance.now() - this.wall0 - COUNTDOWN_MS;
@@ -95,7 +100,6 @@ export class Game {
     e.preventDefault();
     const t = Math.round(this.now());
     const x = this.fieldX(e);
-    if (Math.abs(x - this.playerX) > 80) this.fx.puff((this.playerX / 1000) * this.w, this.h * GROUND, this.h * 0.022, 0.6, x > this.playerX ? -1 : 1);
     this.playerX = x;
     const step = this.sched.step(this.n);
     // A tap while the ball is still on its way up is ignored, not punished.
@@ -132,24 +136,25 @@ export class Game {
     if (!res.ok) return this.finish(res.end);
     this.score += res.points;
     this.streak = res.streak;
-    this.pose = step.zone;
-    this.kickAt = performance.now();
+    this.mover.touched(performance.now(), res.perfect || res.trick);
+    const aimY = this.aimY;
     {
       // looks: spin on the ball, dust from the standing foot, sparks for a perfect touch or a trick
-      const cx = (step.x / 1000) * this.w, cy = ZONE_Y[step.zone] * this.h, size = this.h * 0.024;
+      const cx = (step.x / 1000) * this.w, cy = aimY * this.h, size = this.h * 0.024;
       this.ball.kick(step.zone, this.sched.step(this.n + 1).x - step.x, res.trick);
-      if (step.zone !== 2) this.fx.puff((this.playerX / 1000) * this.w, this.h * GROUND, size, res.trick ? 1 : 0.55);
+      if (step.zone !== 2) this.fx.puff((this.mover.x / 1000) * this.w, this.h * GROUND, size, res.trick ? 1 : 0.55);
       this.onSound(step.zone === 2 ? 'head' : 'kick', 1);
       if (res.trick) this.onSound('trick', 1);
       if (res.perfect) this.onSound('perfect', 1, res.streak); // streak = perfect touches in a row, this one included
       if (res.trick) this.fx.sparks(cx, cy, size, '#ff5fa2', 12);
       else if (res.perfect) this.fx.sparks(cx, cy, size, '#FDBC02', 8);
     }
-    this.prev = { t: tap.t, x: step.x, y: ZONE_Y[step.zone] };
+    this.prev = { t: tap.t, x: step.x, y: aimY };
     this.n += 1;
     this.ideal = tap.t + this.sched.step(this.n).T;
+    this.setUp();
     const word = res.trick ? this.labels.trick : res.perfect ? this.labels.perfect : this.labels.clean;
-    this.pops.push({ text: `${word || ''} +${res.points}`, x: step.x, y: ZONE_Y[step.zone], at: performance.now(), big: res.perfect || res.trick });
+    this.pops.push({ text: `${word || ''} +${res.points}`, x: step.x, y: aimY, at: performance.now(), big: res.perfect || res.trick });
     this.onHud({ score: this.score, touches: this.n, mult: multiplierFor(this.streak) });
   }
 
@@ -165,6 +170,7 @@ export class Game {
       this.loose = { x: px(a.x), y: Math.min(a.y * this.h, floor - this.h * 0.03), vx: (px(a.x) - px(b.x)) / 0.016, vy: reason === 'drop' ? Math.max(vy, this.h * 1.0) : vy, rest: false };
     }
     this.onSound('whistle', 1);
+    this.mover.finish(reason, performance.now());
     this.state = 'over';
     this.endReason = reason;
     this.endWall = performance.now();
@@ -180,7 +186,7 @@ export class Game {
     const step = this.sched.step(this.n);
     const span = Math.max(1, this.ideal - this.prev.t);
     const u = (t - this.prev.t) / span;
-    const y1 = ZONE_Y[step.zone];
+    const y1 = this.aimY;
     const apex = Math.min(0.34, 0.26 * (span / RULES.baseFlightMs) + 0.06);
     const x = this.prev.x + (step.x - this.prev.x) * Math.min(u, 1.15);
     let y = this.prev.y + (y1 - this.prev.y) * u - apex * 4 * u * (1 - u);
@@ -217,10 +223,16 @@ export class Game {
     this.frameAt = nowW0;
     ctx.clearRect(0, 0, w, h); // the scene is the page layer behind this canvas
     const px = (x) => (x / 1000) * w;
-    const kick = Math.max(0, 1 - (nowW0 - this.kickAt) / KICK_MS);
-    const pose = kick > 0 ? this.pose : 3;
-    drawPlayerShadow(ctx, px(this.playerX), h, pose, this.look.shadows);
-    drawPlayer(ctx, px(this.playerX), h, w, pose, kick);
+    {
+      // the player: one frame of his movement
+      const playing = this.state !== 'over';
+      const nb = this.ballAt(Math.max(t, 0));
+      const fig = this.mover.frame(dt, nowW0, this.state === 'play' ? nb.u : 0, this.state === 'play' ? this.ideal - t : 1e9, this.state === 'play' ? nb.x : this.mover.x, playing, this.state !== 'countdown');
+      if (fig.stepping > 0.75 && Math.random() < dt * 9) this.fx.puff(px(fig.x), h * GROUND, h * 0.016, 0.35, Math.sign(-this.mover.speed));
+      drawPlayerShadow(ctx, w, h, fig, this.look.shadows);
+      drawPlayer(ctx, w, h, fig);
+      this.fig = fig;
+    }
 
     const r = Math.max(10, w * 0.045);
     if (this.state === 'countdown') {
@@ -238,7 +250,7 @@ export class Game {
     const b = this.ballAt(t);
     const step = b.step;
     const cx = px(step.x);
-    const cy = ZONE_Y[step.zone] * h;
+    const cy = this.aimY * h;
 
     if (this.state === 'play') {
       // target: a ring that closes on the contact point as the ball arrives

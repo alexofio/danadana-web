@@ -32,3 +32,11 @@ the custom domains in `wrangler.jsonc` then get their DNS records and certificat
 - Touch sounds: `kick`, `head`, `bounce`, `trick`, `whistle`, and four marimba chimes `perfect-1..4` (lowest to highest) that a run of perfect touches climbs through.
 - Background: four takes per scene, `amb-{mtaani,ufukweni,uwanjani}-{1..4}.mp3`. A round plays a take it did not have last time, from a random point. Each file is the loop plus its first 0.6 s again; the loop length lives in `audio.js`. Skipped on data-saver and 2G.
 - The "Sauti" switch on the home screen turns it all off (`dd_sound`). Sound never touches the rules or the score.
+
+## Player movement
+
+`public/js/player.js` (looks only) moves the player: he waits in the `ready` stance, steps to where the ball will come down, picks a move for the touch and the nearer leg (pictures are mirrored), sinks before the touch and springs out of it.
+
+- Pictures and their anchor points are in `scenes.js` `POSES` (`cx` body centre, `ax`/`sy` where the ball meets him). Moves per kind of touch are in `player.js` `MOVES` and `TRICKS`.
+- The chosen move sets how high the ball is met (`Game.setUp`), so the ball always lands on the limb. Scoring never sees it.
+- On data-saver or 2G only the four core pictures are fetched.

@@ -92,23 +92,45 @@ export function unmountScene(stage) {
 // scale. Sizes are in sprite pixels, where the standing figure is STAND_H tall; ax is the point across each picture
 // that is drawn at the player's position (between body and the foot, knee or forehead that meets the ball).
 // A fixed character for now: the avatar builder's parts (hair, kit, skin tone) come later as layered pieces.
-const STAND_H = 560;
-const POSES = {
-  stand: { src: 'img/player-stand.webp', w: 181, h: 562, ax: 90 },
-  foot: { src: 'img/player-foot.webp', w: 319, h: 515, ax: 201 },
-  knee: { src: 'img/player-knee.webp', w: 347, h: 555, ax: 217 },
-  head: { src: 'img/player-head.webp', w: 244, h: 552, ax: 104 },
+export const STAND_H = 560;
+// cx: the middle of his body across the picture (player.js leans and mirrors the picture about it).
+// ax, sy: where the ball meets him: across the picture, and how high above the ground the touching surface is.
+export const POSES = {
+  stand: { src: 'img/player-stand.webp', w: 181, h: 562, cx: 90 },
+  foot: { src: 'img/player-foot.webp', w: 319, h: 515, cx: 150, ax: 201, sy: 186 },
+  knee: { src: 'img/player-knee.webp', w: 347, h: 555, cx: 150, ax: 217, sy: 335 },
+  head: { src: 'img/player-head.webp', w: 244, h: 552, cx: 100, ax: 104, sy: 550 },
+  // drawn 15 Dec 2026 (Higgsfield, same character): the waiting stance, more touches, tricks and reactions
+  ready: { src: 'img/player-ready.webp', w: 299, h: 559, cx: 150 },
+  instep: { src: 'img/player-instep.webp', w: 397, h: 556, cx: 211, ax: 137, sy: 161 },
+  low: { src: 'img/player-low.webp', w: 350, h: 563, cx: 195, ax: 40, sy: 110 },
+  outside: { src: 'img/player-outside.webp', w: 419, h: 565, cx: 220, ax: 310, sy: 239 },
+  heel: { src: 'img/player-heel.webp', w: 374, h: 564, cx: 198, ax: 95, sy: 338 },
+  thigh: { src: 'img/player-thigh.webp', w: 350, h: 547, cx: 199, ax: 229, sy: 308 },
+  chest: { src: 'img/player-chest.webp', w: 405, h: 542, cx: 217, ax: 199, sy: 356 },
+  jumphead: { src: 'img/player-jumphead.webp', w: 256, h: 547, cx: 132, ax: 99, sy: 536 },
+  atw: { src: 'img/player-atw.webp', w: 419, h: 525, cx: 180, ax: 334, sy: 251 },
+  neckstall: { src: 'img/player-neckstall.webp', w: 430, h: 443, cx: 216, ax: 235, sy: 352 },
+  rainbow: { src: 'img/player-rainbow.webp', w: 407, h: 555, cx: 222, ax: 358, sy: 300 },
+  pump: { src: 'img/player-pump.webp', w: 260, h: 612, cx: 133 },
+  slump: { src: 'img/player-slump.webp', w: 260, h: 575, cx: 122 },
+  lunge: { src: 'img/player-lunge.webp', w: 427, h: 512, cx: 248 },
 };
-const POSE_KEY = ['foot', 'knee', 'head', 'stand']; // by the game's pose number: 0 foot, 1 knee, 2 header, 3 standing
-for (const p of Object.values(POSES)) {
+const CORE = ['stand', 'foot', 'knee', 'head'];
+// On data-saver or 2G only the four core pictures are fetched; player.js falls back to them.
+const conn = typeof navigator !== 'undefined' ? navigator.connection : null;
+const lite = !!(conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || '')));
+for (const [key, p] of Object.entries(POSES)) {
+  if (lite && !CORE.includes(key)) continue;
   p.img = new Image();
   p.img.decoding = 'async';
   p.img.src = p.src;
 }
-const ready = (p) => p.img.complete && p.img.naturalWidth > 0;
+const ready = (p) => !!p && !!p.img && p.img.complete && p.img.naturalWidth > 0;
+export const poseReady = (key) => ready(POSES[key]);
 
-const poseFor = (pose) => {
-  let p = POSES[POSE_KEY[pose]] || POSES.stand;
+const poseFor = (key) => {
+  let p = POSES[key] || POSES.stand;
   if (!ready(p)) p = POSES.stand;
   return ready(p) ? p : null;
 };
@@ -129,35 +151,49 @@ function shapeOf(p) {
 }
 
 // The player's shadow lying on the ground behind them, one for each light in the scene (fx.js LOOK.shadows).
-export function drawPlayerShadow(ctx, x, h, pose, shadows) {
-  const p = poseFor(pose);
+// fig comes from player.js: { x (0..1000), layers [{ pose, a, flip }], sx, sy, rot, lift }.
+export function drawPlayerShadow(ctx, w, h, fig, shadows) {
+  const top = fig.layers[fig.layers.length - 1];
+  const lay = top.a >= 0.5 ? top : fig.layers[0];
+  const p = poseFor(lay.pose);
   if (!p) return;
   const gy = h * GROUND;
   const k = (h * 0.3) / STAND_H;
   for (const s of shadows) {
     ctx.save();
-    ctx.globalAlpha = s.a;
-    ctx.translate(x, gy);
+    ctx.globalAlpha = s.a * (1 - Math.min(0.5, fig.lift * 6)); // fainter while he is off the ground
+    ctx.translate((fig.x / 1000) * w, gy);
     ctx.transform(1, 0, -s.lean * s.len, s.len, 0, 0); // laid flat: squashed to len, slanted by lean
-    ctx.drawImage(shapeOf(p), -p.ax * k, -p.h * k, p.w * k, p.h * k);
+    ctx.scale(lay.flip * fig.sx, fig.sy);
+    ctx.drawImage(shapeOf(p), -p.cx * k, -p.h * k, p.w * k, p.h * k);
     ctx.restore();
   }
   ctx.globalAlpha = 1;
 }
 
-// Draw the player standing on the ground line at x. pose: see POSE_KEY; kick: 1 at the touch, fading to 0.
-export function drawPlayer(ctx, x, h, w, pose, kick) {
-  const p = poseFor(pose);
-  if (!p) return;
+// Draw the player on the ground line. Everything turns, leans and squashes about the point between his feet.
+export function drawPlayer(ctx, w, h, fig) {
   const gy = h * GROUND;
   const u = h * 0.3; // height of the standing figure
   const k = u / STAND_H;
+  const x = (fig.x / 1000) * w;
   // a soft dark patch right under the feet
   ctx.fillStyle = 'rgba(0,0,0,.22)';
   ctx.beginPath();
-  ctx.ellipse(x - (p.ax - p.w / 2) * k * 0.4, gy + u * 0.006, u * 0.13, u * 0.022, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, gy + u * 0.006, u * 0.13 * (1 - fig.lift * 3), u * 0.022, 0, 0, Math.PI * 2);
   ctx.fill();
-  // a small lift at the moment of the touch gives the pose change some life
-  const lift = pose === 3 ? 0 : kick * u * 0.015;
-  ctx.drawImage(p.img, x - p.ax * k, gy - p.h * k - lift, p.w * k, p.h * k);
+  ctx.save();
+  ctx.translate(x, gy - fig.lift * u);
+  ctx.rotate(fig.rot);
+  for (const l of fig.layers) {
+    const p = poseFor(l.pose);
+    if (!p) continue;
+    ctx.save();
+    ctx.scale(l.flip * fig.sx, fig.sy);
+    ctx.globalAlpha = l.a;
+    ctx.drawImage(p.img, -p.cx * k, -p.h * k, p.w * k, p.h * k);
+    ctx.restore();
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1;
 }
