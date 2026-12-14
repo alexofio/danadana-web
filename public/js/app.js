@@ -69,14 +69,22 @@ function botOption() {
   return isLocal && v ? { touches: Number(v) || 0 } : null;
 }
 
-function start() {
+// One round. Practice: a seed made here, the place the player chose, nothing sent anywhere.
+// Ranked: the seed and the place of the day come from the server, and the touch log goes back to be scored there.
+let last = null; // how the round on screen was started, for "play again"
+function start(opts = {}) {
+  const ranked = opts.round || null;
+  const playEnv = ranked ? ranked.env : env;
+  last = ranked ? 'ranked' : 'practice';
   show('game');
-  mountScene($('#stage'), env);
+  mountScene($('#stage'), playEnv);
   $('#result').classList.remove('on');
+  $('#resErr').textContent = '';
+  $('#btnRetry').hidden = true;
   if (game) game.destroy();
   game = new Game($('#field'), {
-    env,
-    seed: newSeed(),
+    env: playEnv,
+    seed: ranked ? ranked.seed : newSeed(),
     bot: botOption(),
     labels: { perfect: t('perfect'), clean: t('clean'), trick: t('trick') },
     onHud: ({ score, touches, mult }) => {
@@ -85,19 +93,126 @@ function start() {
       $('#hudMult').textContent = mult > 1 ? `×${mult}` : '';
     },
     onEnd: (r) => {
-      const prev = getBest(env);
-      const isBest = r.score > prev;
-      if (isBest) saveBest(env, r.score);
       $('#resReason').textContent = t(`end_${r.end}`);
       $('#resScore').textContent = r.score;
       $('#resTouches').textContent = r.touches;
       $('#resPerfects').textContent = r.perfects;
-      $('#resBest').textContent = isBest ? t('newBest') : `${t('best')}: ${prev}`;
+      if (ranked) {
+        $('#resBest').textContent = t('res_checking');
+        $('#btnAgain').disabled = true;
+        handIn({ id: ranked.id, log: r.log });
+      } else {
+        const prev = getBest(playEnv);
+        const isBest = r.score > prev;
+        if (isBest) saveBest(playEnv, r.score);
+        $('#resBest').textContent = isBest ? t('newBest') : `${t('best')}: ${prev}`;
+      }
       $('#result').classList.add('on');
       if (isLocal) window.__lastRound = r; // read by the automated checks
     },
   });
   if (isLocal) window.__game = game;
+}
+
+// ---------- ranked rounds ----------
+const PENDING = 'dd_pending';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function keepPending(v) {
+  try { if (v) localStorage.setItem(PENDING, JSON.stringify({ ...v, at: Date.now() })); else localStorage.removeItem(PENDING); } catch {}
+}
+// Send the touch log for scoring. Tries three times; the log is kept on the phone until the server has it.
+async function handIn(p, quiet = false) {
+  keepPending(p);
+  let res = null;
+  let err = null;
+  for (let i = 0; i < 3 && !res; i++) {
+    try { res = await api(`/rounds/${p.id}/finish`, { method: 'POST', body: { log: p.log } }); } catch (e) { err = e; if (e.status && e.status < 500) break; await wait(1500); }
+  }
+  if (quiet) { if (res || (err && err.status && err.status < 500)) keepPending(null); return; }
+  $('#btnAgain').disabled = false;
+  if (!res) {
+    if (err && err.status && err.status < 500) { keepPending(null); $('#resBest').textContent = ''; $('#resErr').textContent = errText(err); return; }
+    $('#resBest').textContent = '';
+    $('#resErr').textContent = t('res_send_fail');
+    $('#btnRetry').hidden = false;
+    $('#btnRetry').onclick = () => { $('#btnRetry').hidden = true; $('#resErr').textContent = ''; $('#resBest').textContent = t('res_checking'); handIn(p); };
+    return;
+  }
+  keepPending(null);
+  const r = res.result;
+  // The server's score is the one that counts.
+  $('#resScore').textContent = r.score;
+  $('#resTouches').textContent = r.touches;
+  $('#resPerfects').textContent = r.perfects;
+  if (r.status !== 'done') { $('#resBest').textContent = t('res_void'); return; }
+  $('#resBest').textContent = res.rank ? `${t('place')} ${res.rank} ${t('of')} ${res.players} · ${t('best_today')}: ${res.best}` : '';
+  if (isLocal) window.__lastRanked = res;
+}
+async function startRanked() {
+  $('#errHome').textContent = '';
+  if (!campaign) return;
+  if (!player) { $('#btnSignin').click(); return; }
+  const b = $('#btnRanked');
+  b.disabled = true;
+  try {
+    const r = await api('/rounds', { method: 'POST', body: { campaign: campaign.code } });
+    $('#walBal').textContent = Number(r.balance).toLocaleString('en');
+    start({ round: r.round });
+  } catch (e) {
+    if (e.code === 'no_tokens') { $('#btnWallet').click(); setTimeout(() => { $('#errWallet').textContent = errText(e); }, 600); } else { show('home'); $('#errHome').textContent = errText(e); }
+  } finally {
+    b.disabled = false;
+  }
+}
+
+// ---------- leaderboard ----------
+function prizeText(p) {
+  return [p.tzs ? `TZS ${Number(p.tzs).toLocaleString('en')}` : '', p.tokens ? `${p.tokens} ${t('tokens').toLowerCase()}` : ''].filter(Boolean).join(' + ');
+}
+async function openBoard() {
+  show('board');
+  $('#errBoard').textContent = '';
+  $('#brdCamp').textContent = campaign.name;
+  $('#brdList').innerHTML = '';
+  $('#brdPrizes').innerHTML = '';
+  $('#brdMe').textContent = '…';
+  let b;
+  try { b = (await api(`/leaderboard?campaign=${encodeURIComponent(campaign.code)}`)).board; } catch (e) { $('#brdMe').textContent = ''; $('#errBoard').textContent = errText(e); return; }
+  $('#brdMeta').textContent = `${t('env_today')}: ${t(b.env)}. ${b.closed ? t('board_closed') : t('board_rule')}`;
+  $('#brdMe').textContent = b.me && b.me.rank ? `${t('board_me')}: ${b.me.rank} ${t('of')} ${b.me.players} · ${t('best_today')}: ${b.me.best}` : t('board_me_none');
+  const ol = $('#brdList');
+  if (!b.top.length) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = t('board_empty');
+    ol.append(li);
+  }
+  b.top.forEach((r) => {
+    const li = document.createElement('li');
+    if (r.me) li.className = 'me';
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = r.rank;
+    const who = document.createElement('span');
+    who.className = 'who';
+    who.textContent = r.name;
+    if (r.prize) { const s = document.createElement('small'); s.textContent = prizeText(r.prize); who.append(s); }
+    const sc = document.createElement('span');
+    sc.className = 'sc';
+    sc.textContent = Number(r.score).toLocaleString('en');
+    li.append(n, who, sc);
+    ol.append(li);
+  });
+  b.prizes.forEach((p) => {
+    const li = document.createElement('li');
+    const a = document.createElement('span');
+    a.textContent = `${t('place')} ${p.rank ? p.rank : `${p.from}–${p.to}`}`;
+    const v = document.createElement('span');
+    v.className = 'plus';
+    v.textContent = prizeText(p);
+    li.append(a, v);
+    $('#brdPrizes').append(li);
+  });
 }
 
 document.querySelectorAll('[data-env]').forEach((b) =>
@@ -114,8 +229,11 @@ document.querySelectorAll('[data-lang]').forEach((b) =>
     applyLang();
   }),
 );
-$('#btnPractice').addEventListener('click', start);
-$('#btnAgain').addEventListener('click', start);
+$('#btnPractice').addEventListener('click', () => start());
+$('#btnAgain').addEventListener('click', () => (last === 'ranked' ? startRanked() : start()));
+$('#btnRanked').addEventListener('click', startRanked);
+$('#btnBoard').addEventListener('click', openBoard);
+$('#brdBack').addEventListener('click', () => { show('home'); showAccount(); });
 $('#btnBack').addEventListener('click', () => {
   unmountScene($('#stage'));
   if (game) game.destroy();
@@ -155,6 +273,12 @@ function showAccount() {
   $('#btnSignin').hidden = !!player || !campaign;
   $('#soonNote').hidden = !!campaign;
   $('#btnWallet').hidden = !(player && campaign);
+  // Ranked play: open when a campaign is live. The place is the same for everyone that day.
+  const live = campaign && campaign.status === 'live';
+  $('#btnRanked').disabled = !live;
+  $('#rankedLabel').textContent = campaign ? `${t('ranked')} · ${t('tokens').toLowerCase()} ${campaign.roundTokens}` : t('ranked');
+  $('#rankedSub').textContent = !campaign ? t('soon') : !live ? t('not_open') : !player ? t('signin_first') : `${t('env_today')}: ${t(campaign.envOfDay)}`;
+  $('#btnBoard').hidden = !(player && campaign);
   if (player && campaign) refreshWallet().catch(() => {});
 }
 function step(id) {
@@ -213,6 +337,11 @@ document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('clic
   if (token()) player = await api('/me').then((r) => r.player).catch(() => null);
   showAccount();
   if (player && !player.displayName) { show('account'); step('stepName'); }
+  // A ranked round whose score never reached the server (the page was closed): send it now, quietly.
+  try {
+    const p = JSON.parse(localStorage.getItem(PENDING) || 'null');
+    if (p && player && Date.now() - p.at < 8 * 60000) handIn(p, true); else if (p) keepPending(null);
+  } catch {}
 })();
 
 // ---------- wallet: tokens and buying packs with mobile money ----------

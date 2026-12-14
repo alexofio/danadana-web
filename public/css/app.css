@@ -165,3 +165,17 @@ body {
 .hist li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; background: var(--navy-2); border-radius: 12px; font-size: 14px; }
 .hist .plus { color: var(--live); font-weight: 800; } .hist .minus { color: var(--bad); font-weight: 800; }
 .hist small { color: var(--muted); }
+
+/* leaderboard */
+#board { padding: 14px 18px calc(14px + env(safe-area-inset-bottom)); gap: 12px; overflow-y: auto; }
+.boardh { margin: 0; font-size: 26px; font-weight: 800; font-style: italic; color: var(--gold); }
+.rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rank li { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px; padding: 10px 12px; background: var(--navy-2); border-radius: 12px; font-weight: 700; }
+.rank li.me { outline: 2px solid var(--gold); }
+.rank .n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--line); font-size: 14px; font-weight: 800; }
+.rank li:nth-child(1) .n { background: var(--gold); color: var(--gold-ink); }
+.rank .who small { display: block; color: var(--muted); font-weight: 600; font-size: 12px; }
+.rank .sc { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rank .empty { grid-template-columns: 1fr; color: var(--muted); font-weight: 600; text-align: center; }
+#btnRanked:not([disabled]) { background: var(--action); border-color: var(--action); color: #fff; }
+#btnRanked:not([disabled]) small { color: #fff; opacity: 0.9; }

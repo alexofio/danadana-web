@@ -57,9 +57,11 @@
     <p id="soonNote" class="best" hidden data-t="soon_note"></p>
     <p id="best" class="best"></p>
     <button id="btnPractice" class="btn primary" data-t="practice"></button>
-    <button class="btn ghost" disabled>
-      <span data-t="ranked"></span><small data-t="soon"></small>
+    <button id="btnRanked" class="btn ghost" disabled>
+      <span id="rankedLabel"></span><small id="rankedSub"></small>
     </button>
+    <p class="err" id="errHome" role="alert"></p>
+    <button id="btnBoard" class="btn ghost" hidden data-t="board_btn"></button>
 
     <button id="btnMotion" class="link motion" aria-pressed="false"></button>
 
@@ -141,6 +143,20 @@
     <ul class="hist" id="walHist"></ul>
   </section>
 
+  <section id="board" class="screen">
+    <header class="top">
+      <button id="brdBack" class="link" data-t="back"></button>
+      <span class="proto" id="brdCamp"></span>
+    </header>
+    <h2 class="boardh" data-t="board_h"></h2>
+    <p class="hint" id="brdMeta"></p>
+    <div class="note" id="brdMe"></div>
+    <ol class="rank" id="brdList"></ol>
+    <h2 class="label" data-t="board_prizes"></h2>
+    <ul class="hist" id="brdPrizes"></ul>
+    <p class="err" id="errBoard" role="alert"></p>
+  </section>
+
   <section id="game" class="screen">
     <div id="stage" class="stage" aria-hidden="true">
       <img id="sceneStill" alt="">
@@ -162,6 +178,8 @@
           <div><b id="resPerfects">0</b><small data-t="perfects"></small></div>
         </div>
         <p id="resBest" class="best"></p>
+        <p id="resErr" class="err" role="alert"></p>
+        <button id="btnRetry" class="btn ghost" hidden data-t="retry"></button>
         <button id="btnAgain" class="btn primary" data-t="again"></button>
         <button id="btnBack" class="btn ghost" data-t="back"></button>
       </div>
