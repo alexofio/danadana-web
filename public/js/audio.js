@@ -97,9 +97,30 @@ function firstSound(b) {
   return 0;
 }
 
+// The countdown: a short wooden note for 3, 2 and 1, and a higher, longer one for the start. Made here, not from a
+// file, because the first of them sounds the moment a round opens, before any file could have arrived.
+function tone(go) {
+  const t0 = ctx.currentTime + 0.01, f = go ? 988 : 659, len = go ? 0.55 : 0.22;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(go ? 0.5 : 0.4, t0 + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+  g.connect(master);
+  for (const [mult, level] of [[1, 1], [2, 0.35], [4, 0.12]]) { // the note and two overtones, like a struck bar
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.value = f * mult;
+    og.gain.value = level;
+    o.connect(og).connect(g);
+    o.start(t0);
+    o.stop(t0 + len + 0.05);
+  }
+}
+
 // Play a touch sound now. vol 0..1 scales its level; kicks vary a little in pitch so they don't sound stamped out.
 export function play(name, vol = 1, run = 1) {
   if (!ctx || !soundWanted()) return;
+  if (name === 'count' || name === 'go') return tone(name === 'go');
   let url = SFX[name], rate = 1;
   if (Array.isArray(url)) {
     // run = perfect touches in a row: 1,2,3,4 play the four chimes in turn, then round again a little higher each time.

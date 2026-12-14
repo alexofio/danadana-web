@@ -97,7 +97,7 @@ function start(opts = {}) {
     env: playEnv,
     seed: ranked ? ranked.seed : newSeed(),
     bot: botOption(),
-    labels: { perfect: t('perfect'), clean: t('clean'), trick: t('trick') },
+    labels: { perfect: t('perfect'), clean: t('clean'), trick: t('trick'), go: t('go') },
     onSound: snd.play,
     onHud: ({ score, touches, mult }) => {
       $('#hudScore').textContent = score;

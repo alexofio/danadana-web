@@ -197,7 +197,11 @@ export class Game {
   loop() {
     if (this.state === 'dead') return;
     const t = this.now();
-    if (this.state === 'countdown' && t >= 0) this.state = 'play';
+    if (this.state === 'countdown') {
+      const left = Math.max(1, Math.ceil(-t / 1000));
+      if (t < 0 && left !== this.counted) { this.counted = left; this.onSound('count', 1); } // 3, 2, 1
+      if (t >= 0) { this.state = 'play'; this.onSound('go', 1); }
+    }
     if (this.state === 'play') {
       const step = this.sched.step(this.n);
       if (this.pending && performance.now() >= this.pending.due) {
@@ -334,6 +338,21 @@ export class Game {
     ballShadow(ctx, this.look, bx, by, gy, r, h);
     this.ball.draw(ctx, bx, by, r, this.look.night);
     this.fx.draw(ctx);
+
+    // the start call, for a moment after the countdown
+    if (this.state === 'play' && t < 700 && this.labels.go) {
+      const a = t / 700;
+      ctx.globalAlpha = 1 - a * a;
+      ctx.fillStyle = '#FDBC02';
+      ctx.strokeStyle = 'rgba(11,18,40,.85)';
+      ctx.lineWidth = Math.max(4, w * 0.016);
+      ctx.font = `800 ${Math.round(w * (0.17 + a * 0.03))}px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.strokeText(this.labels.go, w / 2, h * 0.42);
+      ctx.fillText(this.labels.go, w / 2, h * 0.42);
+      ctx.globalAlpha = 1;
+    }
 
     // floating words
     const nowW = performance.now();
