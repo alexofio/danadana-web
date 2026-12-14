@@ -7,7 +7,11 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Danadana</title>
 <meta name="claude:search" content="Danadana is a football kick-up (keepy-uppy) game for phones. The player taps where the ball lands as a ring closes, scores for each touch, and the round ends when the ball drops. It has three places to play, a street, a beach and a stadium, on a dark navy screen in Kiswahili and English. Practice mode only; a test build.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230b1228%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%279%27 fill=%27%23f5c542%27/%3E%3C/svg%3E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="favicon.ico" sizes="16x16">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preload" href="fonts/montserrat-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -24,7 +28,7 @@
 
     <div id="testBanner" class="banner" hidden>TEST</div>
     <div class="brand">
-      <h1 class="word">DANA<span>DANA</span></h1>
+      <h1 class="word"><img src="img/logo.svg" alt="Danadana" width="1065" height="295"></h1>
       <p class="tag" data-t="tagline"></p>
     </div>
 
@@ -57,6 +61,8 @@
       <span data-t="ranked"></span><small data-t="soon"></small>
     </button>
 
+    <button id="btnMotion" class="link motion" aria-pressed="false"></button>
+
     <details class="how" open>
       <summary data-t="how"></summary>
       <ol>
@@ -76,7 +82,7 @@
       <button id="accBack" class="link" data-t="back"></button>
       <span class="proto" id="accCamp"></span>
     </header>
-    <div class="brand small"><h1 class="word">DANA<span>DANA</span></h1></div>
+    <div class="brand small"><h1 class="word"><img src="img/logo.svg" alt="Danadana" width="1065" height="295"></h1></div>
 
     <form id="stepPhone" class="step" novalidate>
       <h2 data-t="acc_phone_h"></h2>
@@ -136,6 +142,10 @@
   </section>
 
   <section id="game" class="screen">
+    <div id="stage" class="stage" aria-hidden="true">
+      <img id="sceneStill" alt="">
+      <video id="sceneVideo" muted loop playsinline preload="none" disablepictureinpicture></video>
+    </div>
     <canvas id="field"></canvas>
     <div class="hud">
       <div><small data-t="score"></small><b id="hudScore">0</b></div>

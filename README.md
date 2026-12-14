@@ -9,7 +9,7 @@ shows "coming soon"; `?c=TEST` opens the test campaign for listed test numbers).
 - `public/js/sim.js` — the round rules. Pure functions, shared with the server
   later so a score can be recomputed from seed + touch log.
 - `public/js/game.js` — canvas game loop, input, touch log.
-- `public/js/scenes.js` — placeholder art for the three environments and the player.
+- `public/js/scenes.js` — the three scenes (still in `public/img`, 10-second loop in `public/video`), advert slot positions, when moving scenes play, and the placeholder player.
 - `public/js/i18n.js` — Kiswahili and English strings.
 - `public/js/api.js` — calls to `/danadana/api/*`; the sign-in token stays on the device.
 - `worker/index.js` — https and apex redirects, HSTS, and `/danadana/*` forwarded to the portal (PORTAL binding).

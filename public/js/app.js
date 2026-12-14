@@ -1,4 +1,5 @@
 import { Game } from './game.js';
+import { mountScene, unmountScene, motionWanted, setMotion } from './scenes.js';
 import { STRINGS, getLang, setLang } from './i18n.js';
 import { api, token, setToken } from './api.js';
 
@@ -18,6 +19,18 @@ function applyLang() {
     b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
   });
   showBest();
+  showMotion();
+}
+
+function showMotion() {
+  const on = motionWanted();
+  const b = $('#btnMotion');
+  b.setAttribute('aria-pressed', String(on));
+  b.innerHTML = '';
+  b.append(`${t('motion')}: `);
+  const s = document.createElement('b');
+  s.textContent = t(on ? 'on' : 'off');
+  b.append(s);
 }
 
 function bestKey(e) {
@@ -58,6 +71,7 @@ function botOption() {
 
 function start() {
   show('game');
+  mountScene($('#stage'), env);
   $('#result').classList.remove('on');
   if (game) game.destroy();
   game = new Game($('#field'), {
@@ -103,10 +117,15 @@ document.querySelectorAll('[data-lang]').forEach((b) =>
 $('#btnPractice').addEventListener('click', start);
 $('#btnAgain').addEventListener('click', start);
 $('#btnBack').addEventListener('click', () => {
+  unmountScene($('#stage'));
   if (game) game.destroy();
   game = null;
   show('home');
   showBest();
+});
+$('#btnMotion').addEventListener('click', () => {
+  setMotion(!motionWanted());
+  showMotion();
 });
 
 applyLang();

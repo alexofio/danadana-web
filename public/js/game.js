@@ -2,7 +2,9 @@
 // draws, reads the player's taps and keeps the touch log.
 
 import { makeSchedule, judge, scoreLog, multiplierFor, RULES } from './sim.js';
-import { sceneFor, drawPlayer, drawBall, GROUND } from './scenes.js';
+import { drawPlayer, drawBall, GROUND } from './scenes.js';
+
+const FONT = 'Montserrat, system-ui, sans-serif';
 
 const ZONE_Y = [0.855, 0.775, 0.575]; // contact height for foot, knee, head (share of canvas height)
 const COUNTDOWN_MS = 3000;
@@ -19,7 +21,7 @@ export class Game {
     this.onHud = opts.onHud || (() => {});
     this.labels = opts.labels || {};
     this.skin = opts.skin || '#8d5a3b';
-    this.kit = opts.kit || '#f2b544';
+    this.kit = opts.kit || '#FDBC02';
     this.bot = opts.bot || null; // test hook: { touches: n }
     this.sched = makeSchedule(this.seed, this.env);
     this.log = [];
@@ -180,7 +182,7 @@ export class Game {
 
   draw(t) {
     const { ctx, w, h } = this;
-    ctx.drawImage(sceneFor(this.env, w, h), 0, 0);
+    ctx.clearRect(0, 0, w, h); // the scene is the page layer behind this canvas
     const px = (x) => (x / 1000) * w;
     const kick = Math.max(0, 1 - (performance.now() - this.kickAt) / 220);
     drawPlayer(ctx, px(this.playerX), h, w, kick > 0 ? this.pose : 3, kick, this.skin, this.kit);
@@ -188,10 +190,10 @@ export class Game {
     const r = Math.max(10, w * 0.045);
     if (this.state === 'countdown') {
       const left = Math.ceil(-t / 1000);
-      ctx.fillStyle = 'rgba(11,18,40,.45)';
+      ctx.fillStyle = 'rgba(11,18,40,.5)';
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = '#fff';
-      ctx.font = `800 ${Math.round(w * 0.3)}px system-ui, sans-serif`;
+      ctx.font = `800 ${Math.round(w * 0.3)}px ${FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(String(Math.max(1, left)), w / 2, h * 0.42);
@@ -209,25 +211,31 @@ export class Game {
       const left = this.ideal - t;
       const inWindow = Math.abs(left) <= step.W;
       const grow = Math.max(0, Math.min(1, left / 700));
-      ctx.lineWidth = Math.max(2, w * 0.008);
-      ctx.strokeStyle = step.trick ? '#ff5fa2' : inWindow ? '#5dff8f' : 'rgba(255,255,255,.85)';
+      const ring = r * (1.15 + grow * 1.9);
+      ctx.lineWidth = Math.max(4, w * 0.014); // dark edge first, so the ring reads against a bright sky
+      ctx.strokeStyle = 'rgba(11,18,40,.55)';
       ctx.beginPath();
-      ctx.arc(cx, cy, r * (1.15 + grow * 1.9), 0, Math.PI * 2);
+      ctx.arc(cx, cy, ring, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = step.trick ? 'rgba(255,95,162,.28)' : 'rgba(255,255,255,.2)';
+      ctx.lineWidth = Math.max(2, w * 0.008);
+      ctx.strokeStyle = step.trick ? '#ff5fa2' : inWindow ? '#36D399' : '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx, cy, ring, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = step.trick ? 'rgba(255,95,162,.32)' : 'rgba(255,255,255,.28)';
       ctx.beginPath();
       ctx.arc(cx, cy, r * 1.15, 0, Math.PI * 2);
       ctx.fill();
       if (step.trick) {
         ctx.fillStyle = '#fff';
-        ctx.font = `800 ${Math.round(r * 1.1)}px system-ui, sans-serif`;
+        ctx.font = `800 ${Math.round(r * 1.1)}px ${FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('↑', cx, cy - r * 2.6);
       }
       if (step.gust) {
         ctx.fillStyle = 'rgba(255,255,255,.9)';
-        ctx.font = `800 ${Math.round(w * 0.085)}px system-ui, sans-serif`;
+        ctx.font = `800 ${Math.round(w * 0.085)}px ${FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(step.gust < 0 ? '«' : '»', w / 2, h * 0.16);
@@ -252,10 +260,10 @@ export class Game {
     for (const p of this.pops) {
       const a = (nowW - p.at) / 800;
       ctx.globalAlpha = 1 - a;
-      ctx.fillStyle = p.big ? '#ffe27a' : '#ffffff';
+      ctx.fillStyle = p.big ? '#FDBC02' : '#ffffff';
       ctx.strokeStyle = 'rgba(11,18,40,.8)';
       ctx.lineWidth = Math.max(3, w * 0.01);
-      ctx.font = `800 ${Math.round(w * (p.big ? 0.062 : 0.048))}px system-ui, sans-serif`;
+      ctx.font = `800 ${Math.round(w * (p.big ? 0.062 : 0.048))}px ${FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const y = p.y * h - r * 2 - a * h * 0.07;
