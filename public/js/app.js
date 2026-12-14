@@ -135,6 +135,8 @@ function showAccount() {
   // Sign-up opens only when a campaign is open to this site; until then the site is practice only.
   $('#btnSignin').hidden = !!player || !campaign;
   $('#soonNote').hidden = !!campaign;
+  $('#btnWallet').hidden = !(player && campaign);
+  if (player && campaign) refreshWallet().catch(() => {});
 }
 function step(id) {
   ['stepPhone', 'stepCode', 'stepName'].forEach((s) => { $(`#${s}`).hidden = s !== id; });
@@ -193,3 +195,107 @@ document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('clic
   showAccount();
   if (player && !player.displayName) { show('account'); step('stepName'); }
 })();
+
+// ---------- wallet: tokens and buying packs with mobile money ----------
+let wal = null;
+let poll = 0;
+const num = (n) => Number(n || 0).toLocaleString('en');
+const PACKS = [1, 3, 5, 10];
+
+async function refreshWallet() {
+  wal = (await api(`/wallet?campaign=${encodeURIComponent(campaign.code)}`)).wallet;
+  $('#walBal').textContent = num(wal.balance);
+  drawWallet();
+  return wal;
+}
+function drawWallet() {
+  if (!wal) return;
+  $('#walCamp').textContent = campaign.name;
+  $('#walBig').textContent = num(wal.balance);
+  $('#walRounds').textContent = `${num(wal.rounds)} ${t('rounds_left')}`;
+  $('#walFree').hidden = wal.collecting;
+  $('#walBuy').hidden = !wal.collecting;
+  const left = wal.spendCapTzs ? Math.max(0, wal.spendCapTzs - wal.spentTodayTzs) : Infinity;
+  $('#packs').innerHTML = '';
+  PACKS.filter((n) => n <= wal.pack.max).forEach((n) => {
+    const b = document.createElement('button');
+    b.className = 'pack';
+    b.dataset.packs = n;
+    b.disabled = wal.pack.priceTzs * n > left || campaign.status !== 'live';
+    const big = document.createElement('b');
+    big.textContent = `${num(wal.pack.tokens * n)} ${t('tokens').toLowerCase()}`;
+    const small = document.createElement('small');
+    small.textContent = `TZS ${num(wal.pack.priceTzs * n)}`;
+    b.append(big, small);
+    $('#packs').append(b);
+  });
+  if (campaign.status !== 'live' && wal.collecting) $('#errWallet').textContent = t('err_campaign_closed');
+  $('#walCap').textContent = wal.spendCapTzs ? `${t('wal_cap')}: TZS ${num(wal.spendCapTzs)}. ${t('wal_left')}: TZS ${num(left)}.` : '';
+  const ul = $('#walHist');
+  ul.innerHTML = '';
+  if (!wal.history.length) {
+    const li = document.createElement('li');
+    li.textContent = t('wal_none');
+    ul.append(li);
+  }
+  wal.history.forEach((h) => {
+    const li = document.createElement('li');
+    const a = document.createElement('span');
+    a.textContent = t(`k_${h.kind}`);
+    const d = document.createElement('small');
+    d.textContent = ` ${new Date(h.at).toLocaleString(lang === 'sw' ? 'sw-TZ' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+    a.append(d);
+    const b = document.createElement('span');
+    b.className = h.tokens > 0 ? 'plus' : 'minus';
+    b.textContent = `${h.tokens > 0 ? '+' : ''}${num(h.tokens)}`;
+    li.append(a, b);
+    ul.append(li);
+  });
+}
+function waiting(text) {
+  $('#walWait').hidden = !text;
+  $('#walWaitText').textContent = text || '';
+  document.querySelectorAll('.pack').forEach((b) => { if (text) b.disabled = true; });
+}
+async function follow(id, amount) {
+  clearTimeout(poll);
+  const started = Date.now();
+  const tick = async () => {
+    let r = null;
+    try { r = await api(`/purchases/${id}`); } catch {}
+    const st = r && r.purchase.status;
+    if (st === 'paid') { await refreshWallet(); waiting(''); $('#errWallet').textContent = ''; $('#walWait').hidden = false; $('#walWaitText').textContent = t('wal_paid'); return; }
+    if (st === 'failed' || st === 'expired') { await refreshWallet(); waiting(''); $('#errWallet').textContent = t('wal_failed'); return; }
+    if (Date.now() - started > 150000) { await refreshWallet().catch(() => {}); waiting(''); $('#errWallet').textContent = t('wal_slow'); return; }
+    waiting(`${t('wal_wait')} TZS ${num(amount)}.`);
+    poll = setTimeout(tick, 4000);
+  };
+  tick();
+}
+
+$('#btnWallet').addEventListener('click', async () => {
+  show('wallet');
+  $('#errWallet').textContent = '';
+  $('#walWait').hidden = true;
+  await refreshWallet().catch((e) => { $('#errWallet').textContent = errText(e); });
+  // A prompt that is still out: keep following it.
+  const open = wal && wal.purchases.find((u) => u.status === 'pending');
+  if (open) follow(open.id, open.amountTzs);
+});
+$('#walBack').addEventListener('click', () => { clearTimeout(poll); show('home'); showAccount(); });
+$('#packs').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('.pack');
+  if (!b || b.disabled) return;
+  $('#errWallet').textContent = '';
+  const packs = Number(b.dataset.packs);
+  waiting(`${t('wal_wait')} TZS ${num(wal.pack.priceTzs * packs)}.`);
+  try {
+    const r = await api('/purchases', { method: 'POST', body: { campaign: campaign.code, packs } });
+    follow(r.purchase.id, r.purchase.amountTzs);
+  } catch (e) {
+    waiting('');
+    drawWallet();
+    $('#errWallet').textContent = errText(e);
+  }
+});
+document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', drawWallet));

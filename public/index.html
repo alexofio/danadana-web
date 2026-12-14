@@ -45,6 +45,10 @@
       <span id="whoName"></span>
       <button id="btnLogout" class="link" data-t="logout"></button>
     </div>
+    <button id="btnWallet" class="wallet" hidden>
+      <span><small data-t="tokens"></small><b id="walBal">0</b></span>
+      <span class="buy" data-t="buy_tokens"></span>
+    </button>
     <button id="btnSignin" class="btn ghost" hidden data-t="signin"></button>
     <p id="soonNote" class="best" hidden data-t="soon_note"></p>
     <p id="best" class="best"></p>
@@ -103,6 +107,32 @@
       <p class="err" id="errName" role="alert"></p>
       <button class="btn primary" data-t="acc_save"></button>
     </form>
+  </section>
+
+  <section id="wallet" class="screen">
+    <header class="top">
+      <button id="walBack" class="link" data-t="back"></button>
+      <span class="proto" id="walCamp"></span>
+    </header>
+    <div class="balance">
+      <small data-t="tokens"></small>
+      <b id="walBig">0</b>
+      <span id="walRounds"></span>
+    </div>
+    <div id="walFree" class="note" hidden data-t="wal_free"></div>
+    <div id="walBuy">
+      <h2 class="label" data-t="wal_choose"></h2>
+      <div class="packs" id="packs"></div>
+      <p class="hint" data-t="wal_how"></p>
+    </div>
+    <div id="walWait" class="note" hidden>
+      <b data-t="wal_wait_h"></b>
+      <span id="walWaitText"></span>
+    </div>
+    <p class="err" id="errWallet" role="alert"></p>
+    <p class="hint" id="walCap"></p>
+    <h2 class="label" data-t="wal_history"></h2>
+    <ul class="hist" id="walHist"></ul>
   </section>
 
   <section id="game" class="screen">

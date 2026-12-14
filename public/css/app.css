@@ -116,3 +116,30 @@ body {
 .tick { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; min-height: 44px; }
 .tick input { width: 24px; height: 24px; flex: none; accent-color: var(--gold); margin: 0; }
 .err { margin: 0; min-height: 1.4em; color: #ff8f8f; font-weight: 600; }
+
+/* wallet */
+.wallet {
+  display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 60px; padding: 8px 16px;
+  background: var(--navy-2); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); font: inherit; text-align: left;
+}
+.wallet small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.wallet b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.wallet .buy { background: var(--gold); color: var(--gold-ink); font-weight: 800; border-radius: 99px; padding: 8px 14px; font-size: 14px; }
+#wallet { padding: 14px 18px calc(14px + env(safe-area-inset-bottom)); gap: 12px; overflow-y: auto; }
+.balance { text-align: center; padding: 8px 0 4px; display: grid; gap: 2px; }
+.balance small { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.balance b { font-size: 60px; font-weight: 900; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; }
+.balance span { color: var(--muted); }
+.packs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.pack {
+  display: grid; gap: 2px; padding: 14px 10px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--navy-2);
+  color: var(--ink); font: inherit; text-align: center; min-height: 76px;
+}
+.pack b { font-size: 22px; }
+.pack small { color: var(--gold); font-weight: 700; font-size: 14px; }
+.pack:disabled { opacity: 0.5; }
+.note { background: var(--navy-3); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 4px; }
+.hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hist li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; background: var(--navy-2); border-radius: 12px; font-size: 14px; }
+.hist .plus { color: #7fe3a0; font-weight: 800; } .hist .minus { color: #ff9c9c; font-weight: 800; }
+.hist small { color: var(--muted); }
