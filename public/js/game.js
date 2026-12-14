@@ -6,7 +6,8 @@ import { drawPlayer, drawBall, GROUND } from './scenes.js';
 
 const FONT = 'Montserrat, system-ui, sans-serif';
 
-const ZONE_Y = [0.855, 0.775, 0.575]; // contact height for foot, knee, head (share of canvas height)
+const ZONE_Y = [0.78, 0.7, 0.585]; // where the ball meets the foot, knee and forehead of the player picture (share of canvas height; looks only, not rules)
+const KICK_MS = 320; // how long a touch pose is held
 const COUNTDOWN_MS = 3000;
 const SWIPE_PX = 28;
 const SWIPE_WAIT_MS = 130;
@@ -184,8 +185,8 @@ export class Game {
     const { ctx, w, h } = this;
     ctx.clearRect(0, 0, w, h); // the scene is the page layer behind this canvas
     const px = (x) => (x / 1000) * w;
-    const kick = Math.max(0, 1 - (performance.now() - this.kickAt) / 220);
-    drawPlayer(ctx, px(this.playerX), h, w, kick > 0 ? this.pose : 3, kick, this.skin, this.kit);
+    const kick = Math.max(0, 1 - (performance.now() - this.kickAt) / KICK_MS);
+    drawPlayer(ctx, px(this.playerX), h, w, kick > 0 ? this.pose : 3, kick);
 
     const r = Math.max(10, w * 0.045);
     if (this.state === 'countdown') {

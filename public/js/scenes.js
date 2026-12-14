@@ -88,71 +88,41 @@ export function unmountScene(stage) {
   stage.classList.remove('live');
 }
 
-// Placeholder player figure. Replaced by the cut-out avatar puppet later.
-export function drawPlayer(ctx, x, h, w, pose, kick, skin, kit) {
+// The first player character (Higgsfield, 15 Dec 2026): four pose pictures on see-through backgrounds, all at one
+// scale. Sizes are in sprite pixels, where the standing figure is STAND_H tall; ax is the point across each picture
+// that is drawn at the player's position (between body and the foot, knee or forehead that meets the ball).
+// A fixed character for now: the avatar builder's parts (hair, kit, skin tone) come later as layered pieces.
+const STAND_H = 560;
+const POSES = {
+  stand: { src: 'img/player-stand.webp', w: 181, h: 562, ax: 90 },
+  foot: { src: 'img/player-foot.webp', w: 319, h: 515, ax: 201 },
+  knee: { src: 'img/player-knee.webp', w: 347, h: 555, ax: 217 },
+  head: { src: 'img/player-head.webp', w: 244, h: 552, ax: 104 },
+};
+const POSE_KEY = ['foot', 'knee', 'head', 'stand']; // by the game's pose number: 0 foot, 1 knee, 2 header, 3 standing
+for (const p of Object.values(POSES)) {
+  p.img = new Image();
+  p.img.decoding = 'async';
+  p.img.src = p.src;
+}
+const ready = (p) => p.img.complete && p.img.naturalWidth > 0;
+
+// Draw the player standing on the ground line at x. pose: see POSE_KEY; kick: 1 at the touch, fading to 0.
+export function drawPlayer(ctx, x, h, w, pose, kick) {
   const gy = h * GROUND;
-  const u = h * 0.3; // figure height
-  const headR = u * 0.11;
-  const hipY = gy - u * 0.46;
-  const shoulderY = gy - u * 0.8;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+  const u = h * 0.3; // height of the standing figure
+  const k = u / STAND_H;
   // shadow
   ctx.fillStyle = 'rgba(0,0,0,.3)';
   ctx.beginPath();
-  ctx.ellipse(x, gy + u * 0.015, u * 0.2, u * 0.035, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, gy + u * 0.012, u * 0.2, u * 0.032, 0, 0, Math.PI * 2);
   ctx.fill();
-  // legs
-  const legW = u * 0.075;
-  ctx.strokeStyle = skin;
-  ctx.lineWidth = legW;
-  const lift = kick; // 0..1
-  const standX = x - u * 0.07;
-  ctx.beginPath();
-  ctx.moveTo(x - u * 0.05, hipY);
-  ctx.lineTo(standX, gy - u * 0.03);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x + u * 0.05, hipY);
-  if (pose === 1) {
-    // knee up
-    ctx.lineTo(x + u * 0.17, hipY - u * 0.05 * lift + u * 0.2 * (1 - lift));
-    ctx.lineTo(x + u * 0.16, hipY + u * 0.22 + u * 0.2 * (1 - lift));
-  } else if (pose === 0) {
-    // foot out in front
-    ctx.lineTo(x + u * 0.1 + u * 0.06 * lift, hipY + u * 0.22);
-    ctx.lineTo(x + u * 0.1 + u * 0.14 * lift, gy - u * 0.03 - u * 0.14 * lift);
-  } else {
-    ctx.lineTo(x + u * 0.08, gy - u * 0.03);
-  }
-  ctx.stroke();
-  // shorts
-  ctx.fillStyle = '#0b1228';
-  ctx.fillRect(x - u * 0.11, hipY - u * 0.06, u * 0.22, u * 0.15);
-  // jersey
-  ctx.fillStyle = kit;
-  ctx.beginPath();
-  ctx.roundRect(x - u * 0.12, shoulderY, u * 0.24, u * 0.32, u * 0.05);
-  ctx.fill();
-  // arms
-  ctx.strokeStyle = skin;
-  ctx.lineWidth = u * 0.055;
-  ctx.beginPath();
-  ctx.moveTo(x - u * 0.12, shoulderY + u * 0.04);
-  ctx.lineTo(x - u * 0.24, shoulderY + u * 0.2);
-  ctx.moveTo(x + u * 0.12, shoulderY + u * 0.04);
-  ctx.lineTo(x + u * 0.24, shoulderY + u * 0.18);
-  ctx.stroke();
-  // head (nods up for a header)
-  const hy = shoulderY - headR * 0.9 - (pose === 2 ? u * 0.03 * lift : 0);
-  ctx.fillStyle = skin;
-  ctx.beginPath();
-  ctx.arc(x, hy, headR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#1b1210';
-  ctx.beginPath();
-  ctx.arc(x, hy - headR * 0.25, headR * 1.02, Math.PI, 0);
-  ctx.fill();
+  let p = POSES[POSE_KEY[pose]] || POSES.stand;
+  if (!ready(p)) p = POSES.stand;
+  if (!ready(p)) return;
+  // a small lift at the moment of the touch gives the pose change some life
+  const lift = pose === 3 ? 0 : kick * u * 0.015;
+  ctx.drawImage(p.img, x - p.ax * k, gy - p.h * k - lift, p.w * k, p.h * k);
 }
 
 export function drawBall(ctx, x, y, r, spin) {
