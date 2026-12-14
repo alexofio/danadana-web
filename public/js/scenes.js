@@ -107,48 +107,57 @@ for (const p of Object.values(POSES)) {
 }
 const ready = (p) => p.img.complete && p.img.naturalWidth > 0;
 
+const poseFor = (pose) => {
+  let p = POSES[POSE_KEY[pose]] || POSES.stand;
+  if (!ready(p)) p = POSES.stand;
+  return ready(p) ? p : null;
+};
+// The pose as a flat black shape, made once, for casting shadows.
+function shapeOf(p) {
+  if (!p.shape) {
+    const c = document.createElement('canvas');
+    c.width = p.w;
+    c.height = p.h;
+    const x = c.getContext('2d');
+    x.drawImage(p.img, 0, 0, p.w, p.h);
+    x.globalCompositeOperation = 'source-in';
+    x.fillStyle = '#000';
+    x.fillRect(0, 0, p.w, p.h);
+    p.shape = c;
+  }
+  return p.shape;
+}
+
+// The player's shadow lying on the ground behind them, one for each light in the scene (fx.js LOOK.shadows).
+export function drawPlayerShadow(ctx, x, h, pose, shadows) {
+  const p = poseFor(pose);
+  if (!p) return;
+  const gy = h * GROUND;
+  const k = (h * 0.3) / STAND_H;
+  for (const s of shadows) {
+    ctx.save();
+    ctx.globalAlpha = s.a;
+    ctx.translate(x, gy);
+    ctx.transform(1, 0, -s.lean * s.len, s.len, 0, 0); // laid flat: squashed to len, slanted by lean
+    ctx.drawImage(shapeOf(p), -p.ax * k, -p.h * k, p.w * k, p.h * k);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
 // Draw the player standing on the ground line at x. pose: see POSE_KEY; kick: 1 at the touch, fading to 0.
 export function drawPlayer(ctx, x, h, w, pose, kick) {
+  const p = poseFor(pose);
+  if (!p) return;
   const gy = h * GROUND;
   const u = h * 0.3; // height of the standing figure
   const k = u / STAND_H;
-  // shadow
-  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  // a soft dark patch right under the feet
+  ctx.fillStyle = 'rgba(0,0,0,.22)';
   ctx.beginPath();
-  ctx.ellipse(x, gy + u * 0.012, u * 0.2, u * 0.032, 0, 0, Math.PI * 2);
+  ctx.ellipse(x - (p.ax - p.w / 2) * k * 0.4, gy + u * 0.006, u * 0.13, u * 0.022, 0, 0, Math.PI * 2);
   ctx.fill();
-  let p = POSES[POSE_KEY[pose]] || POSES.stand;
-  if (!ready(p)) p = POSES.stand;
-  if (!ready(p)) return;
   // a small lift at the moment of the touch gives the pose change some life
   const lift = pose === 3 ? 0 : kick * u * 0.015;
   ctx.drawImage(p.img, x - p.ax * k, gy - p.h * k - lift, p.w * k, p.h * k);
-}
-
-export function drawBall(ctx, x, y, r, spin) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(spin);
-  ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = '#14141c';
-  ctx.lineWidth = Math.max(1.5, r * 0.12);
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#14141c';
-  ctx.beginPath();
-  for (let i = 0; i < 5; i++) {
-    const a = (i * 2 * Math.PI) / 5 - Math.PI / 2;
-    ctx.lineTo(Math.cos(a) * r * 0.38, Math.sin(a) * r * 0.38);
-  }
-  ctx.fill();
-  for (let i = 0; i < 5; i++) {
-    const a = (i * 2 * Math.PI) / 5 - Math.PI / 2;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(a) * r * 0.38, Math.sin(a) * r * 0.38);
-    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    ctx.stroke();
-  }
-  ctx.restore();
 }

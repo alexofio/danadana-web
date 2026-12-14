@@ -2,7 +2,8 @@
 // draws, reads the player's taps and keeps the touch log.
 
 import { makeSchedule, judge, scoreLog, multiplierFor, RULES } from './sim.js';
-import { drawPlayer, drawBall, GROUND } from './scenes.js';
+import { drawPlayer, drawPlayerShadow, GROUND } from './scenes.js';
+import { Ball, Fx, LOOK, ballShadow } from './fx.js';
 
 const FONT = 'Montserrat, system-ui, sans-serif';
 
@@ -33,7 +34,12 @@ export class Game {
     this.playerX = 500;
     this.pose = 3;
     this.kickAt = -1e9;
-    this.spin = 0;
+    this.look = LOOK[this.env] || LOOK.mtaani;
+    this.ball = new Ball();
+    this.ball.wz = 2; // the first ball turns lazily as it drops
+    this.fx = new Fx(this.env);
+    this.loose = null; // the ball once the round is over: it falls, bounces and rolls
+    this.frameAt = performance.now();
     this.pops = [];
     this.pending = null;
     this.prev = { t: 0, x: 500, y: 0.3 }; // where the ball last was
@@ -88,6 +94,7 @@ export class Game {
     e.preventDefault();
     const t = Math.round(this.now());
     const x = this.fieldX(e);
+    if (Math.abs(x - this.playerX) > 80) this.fx.puff((this.playerX / 1000) * this.w, this.h * GROUND, this.h * 0.022, 0.6, x > this.playerX ? -1 : 1);
     this.playerX = x;
     const step = this.sched.step(this.n);
     // A tap while the ball is still on its way up is ignored, not punished.
@@ -126,6 +133,14 @@ export class Game {
     this.streak = res.streak;
     this.pose = step.zone;
     this.kickAt = performance.now();
+    {
+      // looks: spin on the ball, dust from the standing foot, sparks for a perfect touch or a trick
+      const cx = (step.x / 1000) * this.w, cy = ZONE_Y[step.zone] * this.h, size = this.h * 0.024;
+      this.ball.kick(step.zone, this.sched.step(this.n + 1).x - step.x, res.trick);
+      if (step.zone !== 2) this.fx.puff((this.playerX / 1000) * this.w, this.h * GROUND, size, res.trick ? 1 : 0.55);
+      if (res.trick) this.fx.sparks(cx, cy, size, '#ff5fa2', 12);
+      else if (res.perfect) this.fx.sparks(cx, cy, size, '#FDBC02', 8);
+    }
     this.prev = { t: tap.t, x: step.x, y: ZONE_Y[step.zone] };
     this.n += 1;
     this.ideal = tap.t + this.sched.step(this.n).T;
@@ -136,6 +151,12 @@ export class Game {
 
   finish(reason) {
     if (this.state !== 'play') return;
+    {
+      // looks: from here the ball is loose. Take its place and speed now, then let it fall, bounce and roll.
+      const t = this.now(), a = this.ballAt(t), b = this.ballAt(t - 16);
+      const px = (v) => (v / 1000) * this.w;
+      this.loose = { x: px(a.x), y: a.y * this.h, vx: (px(a.x) - px(b.x)) / 0.016, vy: (a.y - b.y) * this.h / 0.016, rest: false };
+    }
     this.state = 'over';
     this.endReason = reason;
     this.endWall = performance.now();
@@ -183,10 +204,15 @@ export class Game {
 
   draw(t) {
     const { ctx, w, h } = this;
+    const nowW0 = performance.now();
+    const dt = Math.min(0.05, (nowW0 - this.frameAt) / 1000);
+    this.frameAt = nowW0;
     ctx.clearRect(0, 0, w, h); // the scene is the page layer behind this canvas
     const px = (x) => (x / 1000) * w;
-    const kick = Math.max(0, 1 - (performance.now() - this.kickAt) / KICK_MS);
-    drawPlayer(ctx, px(this.playerX), h, w, kick > 0 ? this.pose : 3, kick);
+    const kick = Math.max(0, 1 - (nowW0 - this.kickAt) / KICK_MS);
+    const pose = kick > 0 ? this.pose : 3;
+    drawPlayerShadow(ctx, px(this.playerX), h, pose, this.look.shadows);
+    drawPlayer(ctx, px(this.playerX), h, w, pose, kick);
 
     const r = Math.max(10, w * 0.045);
     if (this.state === 'countdown') {
@@ -201,8 +227,7 @@ export class Game {
       return;
     }
 
-    const tt = this.state === 'over' ? Math.min(t, this.ideal + 400) : t;
-    const b = this.ballAt(tt);
+    const b = this.ballAt(t);
     const step = b.step;
     const cx = px(step.x);
     const cy = ZONE_Y[step.zone] * h;
@@ -243,17 +268,51 @@ export class Game {
       }
     }
 
-    // ball shadow and ball
-    const bx = px(b.x);
-    const by = b.y * h;
+    // the ball: in play it follows the round's flight; once the round is over it is loose
     const gy = h * GROUND;
-    const near = 1 - Math.min(1, (gy - by) / (h * 0.6));
-    ctx.fillStyle = `rgba(0,0,0,${0.12 + near * 0.22})`;
-    ctx.beginPath();
-    ctx.ellipse(bx, gy + r * 0.2, r * (0.5 + near * 0.6), r * 0.22, 0, 0, Math.PI * 2);
-    ctx.fill();
-    this.spin += 0.09;
-    drawBall(ctx, bx, by, r, this.spin);
+    let bx = px(b.x);
+    let by = b.y * h;
+    if (this.loose) {
+      const L = this.loose, floor = gy - r;
+      if (!L.rest) {
+        L.vy += h * 2.6 * dt;
+        L.x += L.vx * dt;
+        L.y += L.vy * dt;
+        if (L.y >= floor) {
+          L.y = floor;
+          if (L.vy > h * 0.12) {
+            this.fx.puff(L.x, gy, r * 1.5, Math.min(1.8, L.vy / (h * 0.6)), Math.sign(L.vx));
+            this.ball.squash = Math.min(1, L.vy / (h * 0.9));
+            L.vy = -L.vy * 0.46;
+            L.vx *= 0.78;
+            if (Math.abs(L.vx) < w * 0.12) L.vx = (L.vx >= 0 ? 1 : -1) * w * (0.12 + Math.random() * 0.1); // it never lands dead: it rolls away
+          } else {
+            L.vy = 0;
+            L.vx *= 1 - dt * 1.3; // rolling to a stop
+            if (Math.abs(L.vx) < 4) { L.vx = 0; L.rest = true; }
+          }
+        }
+        if (L.x < r) { L.x = r; L.vx = Math.abs(L.vx) * 0.5; }
+        if (L.x > w - r) { L.x = w - r; L.vx = -Math.abs(L.vx) * 0.5; }
+        // on the ground a ball turns exactly as fast as it travels
+        if (L.y >= floor - 1) { this.ball.wz = L.vx / r; this.ball.wx *= 1 - dt * 6; this.ball.wy *= 1 - dt * 6; }
+      } else {
+        this.ball.wz = 0; this.ball.wx = 0; this.ball.wy = 0;
+      }
+      bx = L.x;
+      by = L.y;
+    } else {
+      // in the air the spin dies away slowly
+      this.ball.wx *= 1 - dt * 0.5;
+      this.ball.wy *= 1 - dt * 0.5;
+      this.ball.wz *= 1 - dt * 0.3;
+      if (step.gust && this.state === 'play') this.fx.gust(w, h, step.gust);
+    }
+    this.ball.step(dt);
+    this.fx.step(dt);
+    ballShadow(ctx, this.look, bx, by, gy, r, h);
+    this.ball.draw(ctx, bx, by, r, this.look.night);
+    this.fx.draw(ctx);
 
     // floating words
     const nowW = performance.now();
