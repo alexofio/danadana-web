@@ -1,8 +1,24 @@
 {
-  // Player site for Danadana. Serves static files only for now.
-  // Later: custom domain danadana.mrbet.vip and a PORTAL service binding to
-  // bluetrain-portal for /danadana/api/* (same pattern as bongo-trivia-web).
+  // Danadana player website. Serves public/ and owns danadana.co.tz.
+  // /danadana/* is forwarded to the Bluetrain Portal (PORTAL binding), which holds the game back end and its D1
+  // "danadana". Same pattern as bongo-trivia-web.
   "name": "danadana-web",
-  "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./public" }
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-13",
+  "workers_dev": false,
+  "preview_urls": false,
+  // The zone danadana.co.tz must be active in this Cloudflare account before the first deploy; Cloudflare then
+  // creates the DNS records and certificates for these two names by itself.
+  "routes": [
+    { "pattern": "danadana.co.tz", "custom_domain": true },
+    { "pattern": "www.danadana.co.tz", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": true   // every request: http → https redirect + HSTS, and /danadana/* to the portal
+  },
+  // The portal Worker must exist (it does: bluetrain-portal).
+  "services": [{ "binding": "PORTAL", "service": "bluetrain-portal" }]
 }

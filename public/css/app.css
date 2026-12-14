@@ -12,6 +12,7 @@
   --radius: 16px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body {
   background: var(--navy);
@@ -93,3 +94,25 @@ body {
 .stats div { background: var(--navy-2); border-radius: var(--radius); padding: 10px; }
 .stats b { display: block; font-size: 24px; }
 .stats small { color: var(--muted); font-size: 12px; }
+
+/* account */
+.banner { background: #ffd84a; color: #1a1400; font-weight: 900; text-align: center; letter-spacing: 0.2em; border-radius: 8px; padding: 4px; font-size: 13px; }
+.who { display: flex; justify-content: center; align-items: center; gap: 12px; font-weight: 700; }
+.link { background: none; border: 0; color: var(--gold); font: inherit; font-weight: 700; padding: 8px 4px; min-height: 44px; }
+#account { padding: 14px 18px calc(14px + env(safe-area-inset-bottom)); gap: 12px; overflow-y: auto; }
+.brand.small { padding: 4px 0 8px; }
+.brand.small .word { font-size: 34px; }
+.step { display: grid; gap: 12px; }
+.step[hidden], #newBits[hidden] { display: none; }
+.step h2 { margin: 0; font-size: 22px; }
+.hint { margin: 0; color: var(--muted); }
+.step input:not([type="checkbox"]) {
+  width: 100%; min-height: 56px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--navy-2);
+  color: var(--ink); font: inherit; font-size: 22px; font-weight: 700; padding: 0 16px; letter-spacing: 0.04em;
+}
+.step input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+#inCode { text-align: center; letter-spacing: 0.4em; }
+#newBits { display: grid; gap: 4px; }
+.tick { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; min-height: 44px; }
+.tick input { width: 24px; height: 24px; flex: none; accent-color: var(--gold); margin: 0; }
+.err { margin: 0; min-height: 1.4em; color: #ff8f8f; font-weight: 600; }

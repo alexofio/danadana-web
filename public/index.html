@@ -22,6 +22,7 @@
       </div>
     </header>
 
+    <div id="testBanner" class="banner" hidden>TEST</div>
     <div class="brand">
       <h1 class="word">DANA<span>DANA</span></h1>
       <p class="tag" data-t="tagline"></p>
@@ -40,6 +41,12 @@
       </button>
     </div>
 
+    <div id="who" class="who" hidden>
+      <span id="whoName"></span>
+      <button id="btnLogout" class="link" data-t="logout"></button>
+    </div>
+    <button id="btnSignin" class="btn ghost" hidden data-t="signin"></button>
+    <p id="soonNote" class="best" hidden data-t="soon_note"></p>
     <p id="best" class="best"></p>
     <button id="btnPractice" class="btn primary" data-t="practice"></button>
     <button class="btn ghost" disabled>
@@ -58,6 +65,44 @@
     <footer class="foot">
       <span data-t="terms"></span> · <span data-t="privacy"></span> · <span data-t="play"></span> · <b>18+</b>
     </footer>
+  </section>
+
+  <section id="account" class="screen">
+    <header class="top">
+      <button id="accBack" class="link" data-t="back"></button>
+      <span class="proto" id="accCamp"></span>
+    </header>
+    <div class="brand small"><h1 class="word">DANA<span>DANA</span></h1></div>
+
+    <form id="stepPhone" class="step" novalidate>
+      <h2 data-t="acc_phone_h"></h2>
+      <p class="hint" data-t="acc_phone_p"></p>
+      <input id="inPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX" maxlength="16" required>
+      <p class="err" id="errPhone" role="alert"></p>
+      <button class="btn primary" data-t="acc_send"></button>
+    </form>
+
+    <form id="stepCode" class="step" hidden novalidate>
+      <h2 data-t="acc_code_h"></h2>
+      <p class="hint" id="codeHint"></p>
+      <input id="inCode" inputmode="numeric" autocomplete="one-time-code" placeholder="••••••" maxlength="6" required>
+      <div id="newBits" hidden>
+        <label class="tick"><input type="checkbox" id="ckAdult"><span data-t="acc_adult"></span></label>
+        <label class="tick"><input type="checkbox" id="ckTerms"><span data-t="acc_terms"></span></label>
+        <label class="tick"><input type="checkbox" id="ckMarketing"><span data-t="acc_marketing"></span></label>
+      </div>
+      <p class="err" id="errCode" role="alert"></p>
+      <button class="btn primary" data-t="acc_verify"></button>
+      <button type="button" id="btnResend" class="link" data-t="acc_resend"></button>
+    </form>
+
+    <form id="stepName" class="step" hidden novalidate>
+      <h2 data-t="acc_name_h"></h2>
+      <p class="hint" data-t="acc_name_p"></p>
+      <input id="inName" autocomplete="nickname" maxlength="16" required>
+      <p class="err" id="errName" role="alert"></p>
+      <button class="btn primary" data-t="acc_save"></button>
+    </form>
   </section>
 
   <section id="game" class="screen">

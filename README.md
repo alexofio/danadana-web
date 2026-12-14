@@ -3,16 +3,23 @@
 Player site for Danadana, the football kick-up game. Back end and admin live in
 `alexofio/bluetrain-portal`. Design: Claude Doc "Danadana — Game Design Document".
 
-Status: stage 1, playable core. Practice mode only. No accounts, tokens or API yet.
+Status: stages 1 and 2. Practice mode, sign-up and sign-in by SMS code, display name, campaigns (a Draft campaign
+shows "coming soon"; `?c=TEST` opens the test campaign for listed test numbers). No tokens or ranked rounds yet.
 
 - `public/js/sim.js` — the round rules. Pure functions, shared with the server
   later so a score can be recomputed from seed + touch log.
 - `public/js/game.js` — canvas game loop, input, touch log.
 - `public/js/scenes.js` — placeholder art for the three environments and the player.
 - `public/js/i18n.js` — Kiswahili and English strings.
+- `public/js/api.js` — calls to `/danadana/api/*`; the sign-in token stays on the device.
+- `worker/index.js` — https and apex redirects, HSTS, and `/danadana/*` forwarded to the portal (PORTAL binding).
 - `test/sim.test.mjs` — rules tests: `npm test`.
 
-Run locally: `npx wrangler dev`, or any static server on `public/`.
+Run locally: copy `wrangler.jsonc` to `wrangler.local.jsonc` without `routes`, start the portal with `wrangler dev`
+(port 8799), then `wrangler dev -c wrangler.local.jsonc --port 8798` here. Add `http://127.0.0.1:8798` to the
+local `dd_settings.allowed_origins`. Practice mode alone runs from any static server on `public/`.
 Local test hook: `?bot=25` plays 25 perfect touches (localhost only).
 
-Not deployed. The site stays hidden from search engines (`noindex`).
+Deploy: connect this repo in Cloudflare Workers Builds once the zone danadana.co.tz is active in the account;
+the custom domains in `wrangler.jsonc` then get their DNS records and certificates. Hidden from search engines
+(`noindex` and `robots.txt`) until launch.
