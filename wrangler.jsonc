@@ -1,0 +1,8 @@
+{
+  // Player site for Danadana. Serves static files only for now.
+  // Later: custom domain danadana.mrbet.vip and a PORTAL service binding to
+  // bluetrain-portal for /danadana/api/* (same pattern as bongo-trivia-web).
+  "name": "danadana-web",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./public" }
+}

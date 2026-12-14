@@ -1,0 +1,267 @@
+// One round of Danadana on a canvas. The rules live in sim.js; this file only
+// draws, reads the player's taps and keeps the touch log.
+
+import { makeSchedule, judge, scoreLog, multiplierFor, RULES } from './sim.js';
+import { sceneFor, drawPlayer, drawBall, GROUND } from './scenes.js';
+
+const ZONE_Y = [0.855, 0.775, 0.575]; // contact height for foot, knee, head (share of canvas height)
+const COUNTDOWN_MS = 3000;
+const SWIPE_PX = 28;
+const SWIPE_WAIT_MS = 130;
+
+export class Game {
+  constructor(canvas, opts) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.env = opts.env;
+    this.seed = opts.seed;
+    this.onEnd = opts.onEnd || (() => {});
+    this.onHud = opts.onHud || (() => {});
+    this.labels = opts.labels || {};
+    this.skin = opts.skin || '#8d5a3b';
+    this.kit = opts.kit || '#f2b544';
+    this.bot = opts.bot || null; // test hook: { touches: n }
+    this.sched = makeSchedule(this.seed, this.env);
+    this.log = [];
+    this.n = 0; // index of the touch the player is waiting for
+    this.score = 0;
+    this.streak = 0;
+    this.state = 'countdown';
+    this.playerX = 500;
+    this.pose = 3;
+    this.kickAt = -1e9;
+    this.spin = 0;
+    this.pops = [];
+    this.pending = null;
+    this.prev = { t: 0, x: 500, y: 0.3 }; // where the ball last was
+    this.ideal = this.sched.step(0).T;
+    this.raf = 0;
+    this._down = (e) => this.pointerDown(e);
+    this._move = (e) => this.pointerMove(e);
+    this._up = (e) => this.pointerUp(e);
+    this._resize = () => this.resize();
+    canvas.addEventListener('pointerdown', this._down);
+    canvas.addEventListener('pointermove', this._move);
+    canvas.addEventListener('pointerup', this._up);
+    canvas.addEventListener('pointercancel', this._up);
+    window.addEventListener('resize', this._resize);
+    this.resize();
+    this.wall0 = performance.now();
+    this.loop = this.loop.bind(this);
+    this.raf = requestAnimationFrame(this.loop);
+    this.onHud({ score: 0, touches: 0, mult: 1 });
+  }
+
+  destroy() {
+    cancelAnimationFrame(this.raf);
+    this.state = 'dead';
+    this.canvas.removeEventListener('pointerdown', this._down);
+    this.canvas.removeEventListener('pointermove', this._move);
+    this.canvas.removeEventListener('pointerup', this._up);
+    this.canvas.removeEventListener('pointercancel', this._up);
+    window.removeEventListener('resize', this._resize);
+  }
+
+  resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = this.canvas.getBoundingClientRect();
+    this.w = this.canvas.width = Math.max(1, Math.round(r.width * dpr));
+    this.h = this.canvas.height = Math.max(1, Math.round(r.height * dpr));
+    this.dpr = dpr;
+  }
+
+  // Round clock in ms. Starts at zero when the countdown ends.
+  now() {
+    return performance.now() - this.wall0 - COUNTDOWN_MS;
+  }
+
+  fieldX(e) {
+    const r = this.canvas.getBoundingClientRect();
+    return Math.max(0, Math.min(1000, Math.round(((e.clientX - r.left) / r.width) * 1000)));
+  }
+
+  pointerDown(e) {
+    if (this.state !== 'play') return;
+    e.preventDefault();
+    const t = Math.round(this.now());
+    const x = this.fieldX(e);
+    this.playerX = x;
+    const step = this.sched.step(this.n);
+    // A tap while the ball is still on its way up is ignored, not punished.
+    if (t < this.ideal - Math.max(step.W, step.T * 0.5)) return;
+    if (step.trick) {
+      // Wait a moment to see whether this is a swipe up.
+      this.pending = { t, x, y: e.clientY, id: e.pointerId, due: performance.now() + SWIPE_WAIT_MS };
+    } else {
+      this.touch({ t, x, k: 0 });
+    }
+  }
+
+  pointerMove(e) {
+    if (this.state !== 'play') return;
+    if (this.pending && e.pointerId === this.pending.id && this.pending.y - e.clientY > SWIPE_PX) {
+      const p = this.pending;
+      this.pending = null;
+      this.touch({ t: p.t, x: p.x, k: 1 });
+    }
+  }
+
+  pointerUp(e) {
+    if (this.pending && e.pointerId === this.pending.id) {
+      const p = this.pending;
+      this.pending = null;
+      if (this.state === 'play') this.touch({ t: p.t, x: p.x, k: 0 });
+    }
+  }
+
+  touch(tap) {
+    const step = this.sched.step(this.n);
+    const res = judge(step, this.sched.env, this.ideal, tap, this.streak);
+    this.log.push(tap);
+    if (!res.ok) return this.finish(res.end);
+    this.score += res.points;
+    this.streak = res.streak;
+    this.pose = step.zone;
+    this.kickAt = performance.now();
+    this.prev = { t: tap.t, x: step.x, y: ZONE_Y[step.zone] };
+    this.n += 1;
+    this.ideal = tap.t + this.sched.step(this.n).T;
+    const word = res.trick ? this.labels.trick : res.perfect ? this.labels.perfect : this.labels.clean;
+    this.pops.push({ text: `${word || ''} +${res.points}`, x: step.x, y: ZONE_Y[step.zone], at: performance.now(), big: res.perfect || res.trick });
+    this.onHud({ score: this.score, touches: this.n, mult: multiplierFor(this.streak) });
+  }
+
+  finish(reason) {
+    if (this.state !== 'play') return;
+    this.state = 'over';
+    this.endReason = reason;
+    this.endWall = performance.now();
+    // The result shown is recomputed from the log, exactly as the server will do.
+    const result = scoreLog(this.seed, this.env, this.log);
+    setTimeout(() => {
+      if (this.state === 'dead') return;
+      this.onEnd({ ...result, seed: this.seed, env: this.env, log: this.log, rules: RULES.version });
+    }, 900);
+  }
+
+  ballAt(t) {
+    const step = this.sched.step(this.n);
+    const span = Math.max(1, this.ideal - this.prev.t);
+    const u = (t - this.prev.t) / span;
+    const y1 = ZONE_Y[step.zone];
+    const apex = Math.min(0.34, 0.26 * (span / RULES.baseFlightMs) + 0.06);
+    const x = this.prev.x + (step.x - this.prev.x) * Math.min(u, 1.15);
+    let y = this.prev.y + (y1 - this.prev.y) * u - apex * 4 * u * (1 - u);
+    if (this.n === 0) y = 0.12 + (y1 - 0.12) * u * u; // first ball simply drops
+    return { x, y: Math.min(y, GROUND - 0.012), u, step };
+  }
+
+  loop() {
+    if (this.state === 'dead') return;
+    const t = this.now();
+    if (this.state === 'countdown' && t >= 0) this.state = 'play';
+    if (this.state === 'play') {
+      const step = this.sched.step(this.n);
+      if (this.pending && performance.now() >= this.pending.due) {
+        const p = this.pending;
+        this.pending = null;
+        this.touch({ t: p.t, x: p.x, k: 0 });
+      }
+      if (this.bot && this.state === 'play' && t >= this.ideal && this.n < this.bot.touches) {
+        this.playerX = step.x;
+        this.touch({ t: Math.round(this.ideal), x: step.x, k: step.trick ? 1 : 0 });
+      }
+      if (this.state === 'play' && t > this.ideal + step.W) this.finish('drop');
+      if (this.state === 'play' && t > RULES.capMs) this.finish('cap');
+    }
+    this.draw(t);
+    this.raf = requestAnimationFrame(this.loop);
+  }
+
+  draw(t) {
+    const { ctx, w, h } = this;
+    ctx.drawImage(sceneFor(this.env, w, h), 0, 0);
+    const px = (x) => (x / 1000) * w;
+    const kick = Math.max(0, 1 - (performance.now() - this.kickAt) / 220);
+    drawPlayer(ctx, px(this.playerX), h, w, kick > 0 ? this.pose : 3, kick, this.skin, this.kit);
+
+    const r = Math.max(10, w * 0.045);
+    if (this.state === 'countdown') {
+      const left = Math.ceil(-t / 1000);
+      ctx.fillStyle = 'rgba(11,18,40,.45)';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#fff';
+      ctx.font = `800 ${Math.round(w * 0.3)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(Math.max(1, left)), w / 2, h * 0.42);
+      return;
+    }
+
+    const tt = this.state === 'over' ? Math.min(t, this.ideal + 400) : t;
+    const b = this.ballAt(tt);
+    const step = b.step;
+    const cx = px(step.x);
+    const cy = ZONE_Y[step.zone] * h;
+
+    if (this.state === 'play') {
+      // target: a ring that closes on the contact point as the ball arrives
+      const left = this.ideal - t;
+      const inWindow = Math.abs(left) <= step.W;
+      const grow = Math.max(0, Math.min(1, left / 700));
+      ctx.lineWidth = Math.max(2, w * 0.008);
+      ctx.strokeStyle = step.trick ? '#ff5fa2' : inWindow ? '#5dff8f' : 'rgba(255,255,255,.85)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * (1.15 + grow * 1.9), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = step.trick ? 'rgba(255,95,162,.28)' : 'rgba(255,255,255,.2)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+      if (step.trick) {
+        ctx.fillStyle = '#fff';
+        ctx.font = `800 ${Math.round(r * 1.1)}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('↑', cx, cy - r * 2.6);
+      }
+      if (step.gust) {
+        ctx.fillStyle = 'rgba(255,255,255,.9)';
+        ctx.font = `800 ${Math.round(w * 0.085)}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(step.gust < 0 ? '«' : '»', w / 2, h * 0.16);
+      }
+    }
+
+    // ball shadow and ball
+    const bx = px(b.x);
+    const by = b.y * h;
+    const gy = h * GROUND;
+    const near = 1 - Math.min(1, (gy - by) / (h * 0.6));
+    ctx.fillStyle = `rgba(0,0,0,${0.12 + near * 0.22})`;
+    ctx.beginPath();
+    ctx.ellipse(bx, gy + r * 0.2, r * (0.5 + near * 0.6), r * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    this.spin += 0.09;
+    drawBall(ctx, bx, by, r, this.spin);
+
+    // floating words
+    const nowW = performance.now();
+    this.pops = this.pops.filter((p) => nowW - p.at < 800);
+    for (const p of this.pops) {
+      const a = (nowW - p.at) / 800;
+      ctx.globalAlpha = 1 - a;
+      ctx.fillStyle = p.big ? '#ffe27a' : '#ffffff';
+      ctx.strokeStyle = 'rgba(11,18,40,.8)';
+      ctx.lineWidth = Math.max(3, w * 0.01);
+      ctx.font = `800 ${Math.round(w * (p.big ? 0.062 : 0.048))}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const y = p.y * h - r * 2 - a * h * 0.07;
+      ctx.strokeText(p.text, px(p.x), y);
+      ctx.fillText(p.text, px(p.x), y);
+      ctx.globalAlpha = 1;
+    }
+  }
+}

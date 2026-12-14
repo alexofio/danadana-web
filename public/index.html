@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="sw">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0B1228">
+<meta name="robots" content="noindex, nofollow">
+<title>Danadana</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230b1228%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%279%27 fill=%27%23f5c542%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main id="app">
+
+  <section id="home" class="screen on">
+    <header class="top">
+      <span class="proto" data-t="proto"></span>
+      <div class="lang" role="group" aria-label="Lugha / Language">
+        <button data-lang="sw" aria-pressed="true">SW</button>
+        <button data-lang="en" aria-pressed="false">EN</button>
+      </div>
+    </header>
+
+    <div class="brand">
+      <h1 class="word">DANA<span>DANA</span></h1>
+      <p class="tag" data-t="tagline"></p>
+    </div>
+
+    <h2 class="label" data-t="choose"></h2>
+    <div class="envs">
+      <button class="env env-mtaani" data-env="mtaani" aria-pressed="true">
+        <strong data-t="mtaani"></strong><small data-t="mtaani_d"></small>
+      </button>
+      <button class="env env-ufukweni" data-env="ufukweni" aria-pressed="false">
+        <strong data-t="ufukweni"></strong><small data-t="ufukweni_d"></small>
+      </button>
+      <button class="env env-uwanjani" data-env="uwanjani" aria-pressed="false">
+        <strong data-t="uwanjani"></strong><small data-t="uwanjani_d"></small>
+      </button>
+    </div>
+
+    <p id="best" class="best"></p>
+    <button id="btnPractice" class="btn primary" data-t="practice"></button>
+    <button class="btn ghost" disabled>
+      <span data-t="ranked"></span><small data-t="soon"></small>
+    </button>
+
+    <details class="how">
+      <summary data-t="how"></summary>
+      <ol>
+        <li data-t="how1"></li>
+        <li data-t="how2"></li>
+        <li data-t="how3"></li>
+      </ol>
+    </details>
+
+    <footer class="foot">
+      <span data-t="terms"></span> · <span data-t="privacy"></span> · <span data-t="play"></span> · <b>18+</b>
+    </footer>
+  </section>
+
+  <section id="game" class="screen">
+    <canvas id="field"></canvas>
+    <div class="hud">
+      <div><small data-t="score"></small><b id="hudScore">0</b></div>
+      <div class="mult" id="hudMult"></div>
+      <div class="right"><small data-t="touches"></small><b id="hudTouches">0</b></div>
+    </div>
+    <div id="result" class="result">
+      <div class="card">
+        <p id="resReason" class="reason"></p>
+        <p class="big" id="resScore">0</p>
+        <p class="sub" data-t="score"></p>
+        <div class="stats">
+          <div><b id="resTouches">0</b><small data-t="touches"></small></div>
+          <div><b id="resPerfects">0</b><small data-t="perfects"></small></div>
+        </div>
+        <p id="resBest" class="best"></p>
+        <button id="btnAgain" class="btn primary" data-t="again"></button>
+        <button id="btnBack" class="btn ghost" data-t="back"></button>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>
