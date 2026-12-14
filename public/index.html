@@ -66,6 +66,13 @@
     <p class="err" id="errHome" role="alert"></p>
     <button id="btnBoard" class="btn ghost" hidden data-t="board_btn"></button>
 
+    <section id="freeBoard" class="fb">
+      <div class="fbhead"><h2 class="label" data-t="fb_h"></h2><span id="fbCount" class="fbcount"></span></div>
+      <ol class="rank" id="fbList"></ol>
+      <button id="btnFreeAll" class="link" data-t="fb_all"></button>
+    </section>
+    <button id="btnShare" class="btn ghost" data-t="share"></button>
+
     <div class="toggles"><button id="btnMotion" class="link motion" aria-pressed="false"></button><button id="btnSound" class="link motion" aria-pressed="true"></button></div>
 
     <details class="how" open>
@@ -160,6 +167,18 @@
     <p class="err" id="errBoard" role="alert"></p>
   </section>
 
+  <section id="fboard" class="screen">
+    <header class="top">
+      <button id="fbBack" class="link" data-t="back"></button>
+      <span class="proto" id="fbCount2"></span>
+    </header>
+    <h2 class="boardh" data-t="fb_h"></h2>
+    <p class="hint" data-t="fb_note"></p>
+    <div class="note" id="fbMe"></div>
+    <ol class="rank" id="fbFull"></ol>
+    <p class="err" id="errFb" role="alert"></p>
+  </section>
+
   <section id="game" class="screen">
     <div id="stage" class="stage" aria-hidden="true">
       <img id="sceneStill" alt="">
@@ -181,9 +200,16 @@
           <div><b id="resPerfects">0</b><small data-t="perfects"></small></div>
         </div>
         <p id="resBest" class="best"></p>
+        <p id="resRank" class="best"></p>
+        <form id="resName" class="nick" hidden novalidate>
+          <input id="inNick" autocomplete="nickname" maxlength="16" data-ph="fb_name_p">
+          <button class="btn ghost" data-t="fb_save"></button>
+        </form>
+        <p id="resNameErr" class="err" role="alert"></p>
         <p id="resErr" class="err" role="alert"></p>
         <button id="btnRetry" class="btn ghost" hidden data-t="retry"></button>
         <button id="btnAgain" class="btn primary" data-t="again"></button>
+        <button id="btnShareRes" class="btn ghost" data-t="share_score"></button>
         <button id="btnBack" class="btn ghost" data-t="back"></button>
       </div>
     </div>

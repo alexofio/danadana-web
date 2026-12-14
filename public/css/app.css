@@ -187,3 +187,14 @@ body {
 .env[disabled]::before { background: linear-gradient(90deg, rgba(11, 18, 40, 0.9), rgba(11, 18, 40, 0.55)); }
 
 .toggles { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
+
+/* free-play score board on the home screen, the full board, and the nickname field on the result card */
+.fb { display: grid; gap: 8px; }
+.fbhead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.fbhead .label { margin: 0; }
+.fbcount { color: var(--gold); font-weight: 800; font-size: 13px; }
+#fboard { padding: 14px 18px calc(14px + env(safe-area-inset-bottom)); gap: 12px; overflow-y: auto; }
+.nick { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.nick input { min-width: 0; }
+.nick .btn { width: auto; padding-left: 16px; padding-right: 16px; }
+.result .card { max-height: 94%; overflow-y: auto; }

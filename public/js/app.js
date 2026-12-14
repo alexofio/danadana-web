@@ -13,6 +13,7 @@ const t = (k) => STRINGS[lang][k] ?? k;
 
 function applyLang() {
   document.documentElement.lang = lang;
+  document.querySelectorAll('[data-ph]').forEach((el) => { el.placeholder = t(el.dataset.ph); });
   document.querySelectorAll('[data-t]').forEach((el) => {
     el.textContent = t(el.dataset.t);
   });
@@ -110,6 +111,8 @@ function start(opts = {}) {
       $('#resTouches').textContent = r.touches;
       $('#resPerfects').textContent = r.perfects;
       if (ranked) {
+        $('#resRank').textContent = '';
+        $('#resName').hidden = true;
         $('#resBest').textContent = t('res_checking');
         $('#btnAgain').disabled = true;
         handIn({ id: ranked.id, log: r.log });
@@ -118,13 +121,112 @@ function start(opts = {}) {
         const isBest = r.score > prev;
         if (isBest) saveBest(playEnv, r.score);
         $('#resBest').textContent = isBest ? t('newBest') : `${t('best')}: ${prev}`;
+        if (playEnv === 'mtaani') postFree(r);
       }
+      lastScore = r.score;
       $('#result').classList.add('on');
       if (isLocal) window.__lastRound = r; // read by the automated checks
     },
   });
   if (isLocal) { window.__game = game; window.__snd = snd; }
 }
+
+// ---------- free play: the open score board, and sharing ----------
+// No sign-in: this phone has a random key of its own, and the board knows it only by that key.
+function device() {
+  let d = '';
+  try { d = localStorage.getItem('dd_dev') || ''; } catch {}
+  if (!/^[a-f0-9]{64}$/.test(d)) {
+    const a = new Uint8Array(32);
+    crypto.getRandomValues(a);
+    d = [...a].map((x) => x.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem('dd_dev', d); } catch {}
+  }
+  return d;
+}
+let freeBoard = null;
+function fillRank(ol, b) {
+  ol.innerHTML = '';
+  if (!b.top.length) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = t('fb_empty');
+    ol.append(li);
+    return;
+  }
+  for (const r of b.top) {
+    const li = document.createElement('li');
+    if (r.me) li.className = 'me';
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = r.place;
+    const who = document.createElement('span');
+    who.className = 'who';
+    who.textContent = r.name || t('fb_anon');
+    if (r.me) { const sm = document.createElement('small'); sm.textContent = t('fb_you'); who.append(sm); }
+    const sc = document.createElement('span');
+    sc.className = 'sc';
+    sc.textContent = r.score;
+    li.append(n, who, sc);
+    ol.append(li);
+  }
+}
+function showFree(b) {
+  if (b) freeBoard = b;
+  if (!freeBoard) return;
+  $('#fbCount').textContent = t('fb_count').replace('{n}', freeBoard.players);
+  fillRank($('#fbList'), freeBoard);
+}
+async function loadFree() {
+  try { showFree((await api(`/free/board?device=${device()}&limit=5`, { auth: false })).board); } catch { /* the home screen works without it */ }
+}
+async function openFree() {
+  show('fboard');
+  $('#errFb').textContent = '';
+  $('#fbMe').textContent = '…';
+  let b;
+  try { b = (await api(`/free/board?device=${device()}&limit=50`, { auth: false })).board; } catch (e) { $('#fbMe').textContent = ''; $('#errFb').textContent = errText(e); return; }
+  $('#fbCount2').textContent = t('fb_count').replace('{n}', b.players);
+  $('#fbMe').textContent = b.me.place ? `${t('fb_rank').replace('{r}', b.me.place)} · ${b.me.name || t('fb_anon')} · ${b.me.score}` : t('fb_none');
+  fillRank($('#fbFull'), b);
+}
+// A finished practice round goes to the board. If the phone is offline the round simply isn't counted.
+async function postFree(r) {
+  $('#resRank').textContent = '';
+  $('#resName').hidden = true;
+  $('#resNameErr').textContent = '';
+  try {
+    const d = await api('/free/rounds', { method: 'POST', auth: false, body: { device: device(), seed: r.seed, log: r.log } });
+    showFree(d.board);
+    $('#resRank').textContent = d.board.me.place ? `${t('fb_rank').replace('{r}', d.board.me.place)} · ${t('fb_count').replace('{n}', d.board.players)}` : t('fb_count').replace('{n}', d.board.players);
+    $('#resName').hidden = !!d.board.me.name || !d.board.me.place;
+  } catch { /* no board this time */ }
+}
+$('#resName').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  $('#resNameErr').textContent = '';
+  try {
+    const d = await api('/free/name', { method: 'POST', auth: false, body: { device: device(), name: $('#inNick').value } });
+    showFree(d.board);
+    $('#resName').hidden = true;
+    $('#resRank').textContent = `${d.name} · ${t('fb_rank').replace('{r}', d.board.me.place || '-')}`;
+  } catch (e) { $('#resNameErr').textContent = errText(e); }
+});
+// Send the game to a friend or a group: the phone's own share sheet, or WhatsApp where there is none.
+let lastScore = 0;
+async function share(withScore) {
+  const url = `${location.origin}/`;
+  const text = withScore && lastScore > 0 ? t('share_text_score').replace('{s}', lastScore) : t('share_text');
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Danadana', text, url }); } catch { /* closed without sharing */ }
+    return;
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, '_blank', 'noopener');
+}
+$('#btnShare').addEventListener('click', () => share(false));
+$('#btnShareRes').addEventListener('click', () => share(true));
+$('#btnFreeAll').addEventListener('click', openFree);
+$('#fbBack').addEventListener('click', () => { show('home'); loadFree(); });
 
 // ---------- ranked rounds ----------
 const PENDING = 'dd_pending';
@@ -240,6 +342,7 @@ document.querySelectorAll('[data-lang]').forEach((b) =>
     lang = b.dataset.lang;
     setLang(lang);
     applyLang();
+    showFree();
   }),
 );
 $('#btnPractice').addEventListener('click', () => start());
@@ -254,6 +357,7 @@ $('#btnBack').addEventListener('click', () => {
   game = null;
   show('home');
   showBest();
+  showFree();
 });
 $('#btnMotion').addEventListener('click', () => {
   setMotion(!motionWanted());
@@ -266,6 +370,7 @@ $('#btnSound').addEventListener('click', () => {
 });
 
 applyLang();
+loadFree();
 
 // ---------- account: campaign, sign-in by SMS code, display name ----------
 
