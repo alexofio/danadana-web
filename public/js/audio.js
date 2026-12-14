@@ -20,6 +20,8 @@ const AMBIENT = {
 const LEVEL = { kick: 0.9, head: 0.75, bounce: 0.8, perfect: 0.4, trick: 0.5, whistle: 0.45, ambient: 0.55 };
 
 let ctx = null;
+let hush = null; // the silent <audio> element that keeps an iPhone's sound on (see unlock)
+const SILENCE = 'data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 let master = null;
 const buffers = new Map(); // url → AudioBuffer, or a promise of one
 const lead = new Map(); // url → seconds of silence before the sound starts (skipped, so a touch is heard at once)
@@ -32,7 +34,7 @@ export function soundWanted() {
 export function setSound(on) {
   try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch {}
   if (master) master.gain.value = on ? 1 : 0;
-  if (!on) stopAmbient();
+  if (!on) { stopAmbient(); if (hush) hush.pause(); }
 }
 
 // Call from a tap. Makes the audio context (once) and fetches the touch sounds.
@@ -46,11 +48,23 @@ export function unlock() {
     // iPhone: treat this as media, so the ring/silent switch does not mute the game (the Sauti switch still does).
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
     try { ctx = new AC(); } catch { return; }
+    // iPhone browsers without that setting (Opera, Chrome and others are all built on Safari's engine): a silent
+    // looping <audio> element, started in this tap, has the same effect.
+    if (!navigator.audioSession && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
+      try {
+        hush = new Audio(SILENCE);
+        hush.loop = true;
+        hush.setAttribute('playsinline', '');
+        const p = hush.play();
+        if (p && p.catch) p.catch(() => {});
+      } catch {}
+    }
     master = ctx.createGain();
     master.connect(ctx.destination);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend().catch(() => {}); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { ctx.suspend().catch(() => {}); if (hush) hush.pause(); } });
     Object.values(SFX).flat().forEach(load);
   }
+  if (hush && hush.paused) { const p = hush.play(); if (p && p.catch) p.catch(() => {}); }
   if (ctx.state !== 'running') {
     const p = ctx.resume();
     if (p && p.catch) p.catch(() => {});
@@ -145,4 +159,4 @@ export function stopAmbient() {
   } catch {}
 }
 // For the automated checks only.
-export const debugState = () => ({ ctx: ctx ? ctx.state : null, wanted: soundWanted(), session: (navigator.audioSession || {}).type || null, loaded: [...buffers].filter(([, b]) => b && typeof b.then !== 'function').map(([u]) => u), ambient: amb ? amb.url : null, playing: !!(amb && amb.src) });
+export const debugState = () => ({ ctx: ctx ? ctx.state : null, wanted: soundWanted(), session: (navigator.audioSession || {}).type || (hush ? (hush.paused ? 'hush paused' : 'hush on') : null), loaded: [...buffers].filter(([, b]) => b && typeof b.then !== 'function').map(([u]) => u), ambient: amb ? amb.url : null, playing: !!(amb && amb.src) });
