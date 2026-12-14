@@ -36,26 +36,43 @@ export function setSound(on) {
 }
 
 // Call from a tap. Makes the audio context (once) and fetches the touch sounds.
+// Phones only let sound start inside a tap, and an iPhone can put it back to sleep (a call, the lock screen,
+// another app), so this runs on every tap anywhere on the page (see the listeners below), not just at round start.
 export function unlock() {
   if (!soundWanted()) return;
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
+    // iPhone: treat this as media, so the ring/silent switch does not mute the game (the Sauti switch still does).
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
     try { ctx = new AC(); } catch { return; }
     master = ctx.createGain();
     master.connect(ctx.destination);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend().catch(() => {}); else if (soundWanted()) ctx.resume().catch(() => {}); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend().catch(() => {}); });
     Object.values(SFX).flat().forEach(load);
   }
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  if (ctx.state !== 'running') {
+    const p = ctx.resume();
+    if (p && p.catch) p.catch(() => {});
+    // older iPhones only wake once a sound is actually started inside the tap: one silent sample
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = ctx.createBuffer(1, 1, 22050);
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {}
+  }
+}
+if (typeof document !== 'undefined') {
+  for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(ev, unlock, { capture: true, passive: true });
 }
 
 function load(url) {
   if (!buffers.has(url)) {
     buffers.set(url, fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('missing'))))
-      .then((d) => new Promise((ok, no) => ctx.decodeAudioData(d, ok, no)))
+      .then((d) => new Promise((ok, no) => { try { const r = ctx.decodeAudioData(d, ok, no); if (r && r.catch) r.catch(no); } catch (e) { no(e); } }))
       .then((b) => { buffers.set(url, b); lead.set(url, firstSound(b)); return b; })
-      .catch(() => { buffers.set(url, null); return null; }));
+      .catch(() => { buffers.delete(url); return null; })); // not kept as failed: the next round tries again
   }
   return Promise.resolve(buffers.get(url));
 }
@@ -128,4 +145,4 @@ export function stopAmbient() {
   } catch {}
 }
 // For the automated checks only.
-export const debugState = () => ({ ctx: ctx ? ctx.state : null, loaded: [...buffers].filter(([, b]) => b && typeof b.then !== 'function').map(([u]) => u), ambient: amb ? amb.url : null, playing: !!(amb && amb.src) });
+export const debugState = () => ({ ctx: ctx ? ctx.state : null, wanted: soundWanted(), session: (navigator.audioSession || {}).type || null, loaded: [...buffers].filter(([, b]) => b && typeof b.then !== 'function').map(([u]) => u), ambient: amb ? amb.url : null, playing: !!(amb && amb.src) });

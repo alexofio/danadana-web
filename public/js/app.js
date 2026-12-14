@@ -466,3 +466,14 @@ $('#packs').addEventListener('click', async (ev) => {
   }
 });
 document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', drawWallet));
+
+// danadana.co.tz/?snd=1 shows what the sound system is doing, for checking a phone that stays silent.
+if (new URLSearchParams(location.search).has('snd')) {
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99;background:rgba(0,0,0,.75);color:#fff;font:11px/1.35 monospace;padding:6px 8px;border-radius:6px;pointer-events:none;max-width:92vw';
+  document.body.append(box);
+  setInterval(() => {
+    const d = snd.debugState();
+    box.textContent = `sauti: ${d.wanted ? 'on' : 'OFF'} | audio: ${d.ctx || 'not started'} | files: ${d.loaded.length} | bg: ${d.playing ? 'playing' : d.ambient ? 'loading' : 'none'} | session: ${d.session || '-'} | saver: ${navigator.connection ? (navigator.connection.saveData ? 'on' : 'off') + ' ' + (navigator.connection.effectiveType || '') : '-'}`;
+  }, 500);
+}
