@@ -226,7 +226,7 @@ body {
 .chlist .empty { color: var(--muted); font-weight: 600; text-align: center; padding: 10px; }
 .rmcode { display: grid; justify-items: center; gap: 2px; padding: 14px; border: 1px dashed var(--line); border-radius: var(--radius); background: var(--navy-3); }
 .rmcode small { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
-.rmcode b { font-size: 38px; font-weight: 800; letter-spacing: 0.16em; color: var(--gold); line-height: 1.1; }
+.rmcode .rmcodeb { background: none; border: 0; padding: 0; font-family: inherit; min-height: 44px; font-size: 38px; font-weight: 800; letter-spacing: 0.16em; color: var(--gold); line-height: 1.1; }
 .rmwin { margin: 0; text-align: center; font-size: 24px; font-weight: 800; font-style: italic; color: var(--gold); }
 #room .rank li.out { opacity: 0.6; }
 #room .rank .sc small { display: block; font-size: 11px; font-weight: 600; color: var(--muted); text-align: right; }
@@ -245,3 +245,8 @@ body {
 #chal, #room { padding: 14px 18px calc(14px + env(safe-area-inset-bottom)); gap: 12px; overflow-y: auto; }
 #chal .label, #room .label { margin: 4px 0 0; }
 #chWins:empty { visibility: hidden; }
+.rmcode { justify-items: stretch; text-align: center; }
+.rmacts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.rmacts[hidden] { display: none; }
+.rmacts .btn { min-height: 46px; font-size: 15px; }
+.rmcopied { margin: 4px 0 0; min-height: 18px; font-size: 13px; font-weight: 700; color: var(--live, #36D399); }

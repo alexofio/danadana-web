@@ -229,7 +229,15 @@
       <button id="rmBack" class="link" data-t="back"></button>
       <span class="proto" id="rmMode"></span>
     </header>
-    <div class="rmcode"><small data-t="ch_code_p"></small><b id="rmCode"></b></div>
+    <div class="rmcode">
+      <small data-t="ch_code_p"></small>
+      <button id="rmCode" class="rmcodeb" type="button" aria-describedby="rmCopied"></button>
+      <div class="rmacts" id="rmActs">
+        <button id="rmCopy" class="btn ghost" type="button" data-t="ch_copy"></button>
+        <button id="rmSend" class="btn primary" type="button" data-t="ch_send"></button>
+      </div>
+      <p id="rmCopied" class="rmcopied" role="status"></p>
+    </div>
     <p class="rmwin" id="rmWin" hidden></p>
     <p class="hint" id="rmStatus"></p>
     <form id="rmName" class="nick" hidden novalidate>

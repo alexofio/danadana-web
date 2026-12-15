@@ -754,6 +754,7 @@ function enterRoom(d) {
   launching = false;
   $('#rmReady').hidden = true;
   $('#errRoom').textContent = '';
+  $('#rmCopied').textContent = '';
   show('room');
   drawRoom();
   watchRoom();
@@ -821,8 +822,10 @@ function drawRoom() {
   act.textContent = label;
   act.disabled = off;
   act.onclick = run;
-  $('#rmShare').hidden = !(c.status === 'open' && !c.full) && !(win && win.me);
-  $('#rmShare').textContent = win && win.me ? t('share_score') : t('ch_invite');
+  $('#rmActs').hidden = over; // the code can be copied and sent while the challenge is running
+  $('#rmSend').hidden = !(c.status === 'open' && !c.full);
+  $('#rmShare').hidden = !(win && win.me);
+  $('#rmShare').textContent = t('share_score');
   $('#rmEnd').hidden = !(c.mode === 'open' && c.status === 'open' && c.host && c.players.length > 1 && c.players.every((p) => p.state === 'done'));
 
   // Live: the host has said go. Take the round from the server, then start with everyone else at the same moment.
@@ -866,7 +869,26 @@ async function goLive() {
   }
 }
 $('#rmBack').addEventListener('click', () => { stopRoom(); room = null; openChal(); });
-$('#rmShare').addEventListener('click', async () => {
+async function copyCode() {
+  const code = room.code, note = $('#rmCopied');
+  let ok = false;
+  try { await navigator.clipboard.writeText(code); ok = true; } catch {
+    // older phones, or a browser that refuses the clipboard: the long way round
+    const ta = document.createElement('textarea');
+    ta.value = code; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.append(ta); ta.select(); ta.setSelectionRange(0, code.length);
+    try { ok = document.execCommand('copy'); } catch {}
+    ta.remove();
+  }
+  note.textContent = t(ok ? 'ch_copied' : 'ch_copy_fail');
+  clearTimeout(copyCode.timer);
+  copyCode.timer = setTimeout(() => { note.textContent = ''; }, 2500);
+}
+$('#rmCopy').addEventListener('click', copyCode);
+$('#rmCode').addEventListener('click', copyCode);
+$('#rmSend').addEventListener('click', () => $('#rmShare').onshare());
+$('#rmShare').addEventListener('click', () => $('#rmShare').onshare());
+$('#rmShare').onshare = (async () => {
   const won = room.players.find((p) => p.winner && p.me);
   const url = won ? `${location.origin}/` : `${location.origin}/?ch=${room.code}`;
   const text = won ? t('ch_share_won').replace('{s}', won.score) : t('ch_share').replace('{code}', room.code);
