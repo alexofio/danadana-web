@@ -84,8 +84,17 @@ function botOption() {
 let last = null; // how the round on screen was started, for "play again"
 function start(opts = {}) {
   const ranked = opts.round || null;
-  const playEnv = ranked ? ranked.env : env;
-  last = ranked ? 'ranked' : 'practice';
+  const chal = opts.challenge || null; // a challenge between friends: the seed comes from the server, same for all
+  const playEnv = ranked ? ranked.env : chal ? chal.env : env;
+  last = ranked ? 'ranked' : chal ? 'challenge' : 'practice';
+  $('#btnRoom').hidden = !chal;
+  $('#btnAgain').hidden = !!chal;
+  $('#btnShareRes').hidden = !!chal;
+  $('#rivals').hidden = !(chal && chal.live);
+  $('#lastUp').hidden = true;
+  stopBeat();
+  let liveTouches = 0;
+  if (chal && chal.live) startBeat(chal.code, () => liveTouches);
   show('game');
   mountScene($('#stage'), playEnv);
   snd.unlock(); // start() always follows a tap, which is when a phone allows sound
@@ -96,7 +105,7 @@ function start(opts = {}) {
   if (game) game.destroy();
   game = new Game($('#field'), {
     env: playEnv,
-    seed: ranked ? ranked.seed : newSeed(),
+    seed: ranked ? ranked.seed : chal ? chal.seed : newSeed(),
     bot: botOption(),
     labels: { perfect: t('perfect'), clean: t('clean'), trick: t('trick'), go: t('go') },
     onSound: snd.play,
@@ -104,6 +113,7 @@ function start(opts = {}) {
       $('#hudScore').textContent = score;
       $('#hudTouches').textContent = touches;
       $('#hudMult').textContent = mult > 1 ? `×${mult}` : '';
+      liveTouches = touches;
     },
     onEnd: (r) => {
       $('#resReason').textContent = t(`end_${r.end}`);
@@ -116,6 +126,14 @@ function start(opts = {}) {
         $('#resBest').textContent = t('res_checking');
         $('#btnAgain').disabled = true;
         handIn({ id: ranked.id, log: r.log });
+      } else if (chal) {
+        stopBeat();
+        $('#lastUp').hidden = true;
+        $('#resRank').textContent = '';
+        $('#resName').hidden = true;
+        $('#resBest').textContent = t('ch_sending');
+        $('#btnRoom').disabled = true;
+        handInCh({ code: chal.code, log: r.log });
       } else {
         const prev = getBest(playEnv);
         const isBest = r.score > prev;
@@ -417,11 +435,16 @@ $('#btnAgain').addEventListener('click', () => (last === 'ranked' ? startRanked(
 $('#btnRanked').addEventListener('click', startRanked);
 $('#btnBoard').addEventListener('click', openBoard);
 $('#brdBack').addEventListener('click', () => { show('home'); showAccount(); });
-$('#btnBack').addEventListener('click', () => {
+function leaveGame() {
+  stopBeat();
   unmountScene($('#stage'));
   snd.stopAmbient();
   if (game) game.destroy();
   game = null;
+}
+$('#btnBack').addEventListener('click', () => {
+  leaveGame();
+  if (last === 'challenge' && room) { enterRoom({ challenge: room }); return; }
   show('home');
   showBest();
   showFree();
@@ -638,6 +661,277 @@ $('#packs').addEventListener('click', async (ev) => {
   }
 });
 document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', drawWallet));
+
+// ---------- challenges between friends (free: no sign-in, no tokens) ----------
+// Up to five phones get the same ball. Live: all start together and the last one juggling wins. Own time: each plays
+// once before the deadline and the best score wins. The phone asks the server how things stand every second or so;
+// scores are counted on the server from the touch log, as everywhere else.
+const CH_PENDING = 'dd_ch_pending';
+let chMe = { name: null, wins: 0 };
+let room = null; // the challenge on screen, as the server last described it
+let roomTimer = 0;
+let launching = false;
+let beatTimer = 0;
+const chGet = (path) => api(`/ch${path}${path.includes('?') ? '&' : '?'}device=${device()}`, { auth: false });
+const chPost = (path, body = {}) => api(`/ch${path}`, { method: 'POST', auth: false, body: { device: device(), ...body } });
+const onScreen = (id) => $(`#${id}`).classList.contains('on');
+function timeLeft(ms) {
+  const m = Math.max(1, Math.ceil(ms / 60000)), h = Math.floor(m / 60);
+  if (lang === 'sw') return h ? `${t('ch_h_short')} ${h} ${t('ch_m_short')} ${m % 60}` : `${t('ch_m_short')} ${m}`;
+  return h ? `${h} ${t('ch_h_short')} ${m % 60} ${t('ch_m_short')}` : `${m} ${t('ch_m_short')}`;
+}
+
+function drawMine(d) {
+  chMe = { name: d.name, wins: d.wins };
+  $('#chWins').textContent = t('ch_wins').replace('{n}', d.wins);
+  $('#chName').hidden = !!d.name;
+  const ul = $('#chMine');
+  ul.innerHTML = '';
+  if (!d.list.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = t('ch_none'); ul.append(li); }
+  for (const c of d.list) {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button';
+    const code = document.createElement('span'); code.className = 'code'; code.textContent = c.code;
+    const mid = document.createElement('span'); mid.textContent = t(c.mode === 'live' ? 'ch_live' : 'ch_open');
+    const sm = document.createElement('small'); sm.textContent = ` ${c.players} ${t('ch_players')} · ${t(`ch_st_${c.status}`)}`; mid.append(sm);
+    const end = document.createElement('small'); end.textContent = c.won ? t('ch_you_won') : c.winner ? t('ch_won').replace('{n}', c.winner) : '';
+    b.append(code, mid, end);
+    b.addEventListener('click', () => openRoom(c.code));
+    li.append(b); ul.append(li);
+  }
+}
+async function openChal(err) {
+  stopRoom();
+  show('chal');
+  $('#errChal').textContent = err ? errText(err) : '';
+  $('#errChName').textContent = '';
+  $('#chWins').textContent = '';
+  $('#chMine').innerHTML = '';
+  try { drawMine(await chGet('/mine')); } catch (e) { if (!err) $('#errChal').textContent = errText(e); }
+}
+async function saveChName(input, errEl) {
+  errEl.textContent = '';
+  try {
+    const d = await api('/free/name', { method: 'POST', auth: false, body: { device: device(), name: input.value } });
+    chMe.name = d.name;
+    showFree(d.board);
+    return true;
+  } catch (e) { errEl.textContent = errText(e); return false; }
+}
+function wantName(form, input, errEl) {
+  if (chMe.name) return false;
+  form.hidden = false;
+  errEl.textContent = t('err_name_needed');
+  input.focus();
+  return true;
+}
+$('#chName').addEventListener('submit', async (ev) => { ev.preventDefault(); if (await saveChName($('#inChName'), $('#errChName'))) $('#chName').hidden = true; });
+async function newChallenge(mode, btn) {
+  if (wantName($('#chName'), $('#inChName'), $('#errChName'))) return;
+  $('#errChal').textContent = '';
+  btn.disabled = true;
+  try { enterRoom(await chPost('', { mode })); } catch (e) { $('#errChal').textContent = errText(e); } finally { btn.disabled = false; }
+}
+$('#chLive').addEventListener('click', (ev) => newChallenge('live', ev.currentTarget));
+$('#chOpen').addEventListener('click', (ev) => newChallenge('open', ev.currentTarget));
+$('#chJoin').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const code = $('#inChCode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 6) { $('#errChal').textContent = t('err_ch_not_found'); return; }
+  openRoom(code);
+});
+$('#btnChal').addEventListener('click', () => openChal());
+$('#chBack').addEventListener('click', () => { show('home'); showFree(); });
+
+function stopRoom() { clearTimeout(roomTimer); roomTimer = 0; }
+function stopBeat() { clearInterval(beatTimer); beatTimer = 0; }
+function takeRoom(d) {
+  room = d.challenge;
+  if (d.wins !== undefined && d.wins !== 0) chMe.wins = d.wins;
+}
+function enterRoom(d) {
+  takeRoom(d);
+  launching = false;
+  $('#rmReady').hidden = true;
+  $('#errRoom').textContent = '';
+  show('room');
+  drawRoom();
+  watchRoom();
+}
+async function openRoom(code) {
+  try {
+    if (!chMe.name) { const m = await chGet('/mine').catch(() => null); if (m) chMe = { name: m.name, wins: m.wins }; }
+    enterRoom(await chGet(`/${code}`));
+  } catch (e) { openChal(e); }
+}
+// Ask again while there is something to wait for: often in a live challenge, now and then in an own-time one.
+function watchRoom() {
+  stopRoom();
+  if (!room || room.status === 'done' || room.status === 'void') return;
+  roomTimer = setTimeout(async () => {
+    if (!onScreen('room')) return;
+    if (!document.hidden) {
+      try { takeRoom(await chGet(`/${room.code}`)); drawRoom(); } catch { /* try again next time */ }
+    }
+    watchRoom();
+  }, room.mode === 'live' ? 1500 : 8000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && onScreen('room') && room) watchRoom(); });
+
+function drawRoom() {
+  const c = room, over = c.status === 'done' || c.status === 'void';
+  $('#rmCode').textContent = c.code;
+  $('#rmMode').textContent = t(c.mode === 'live' ? 'ch_live' : 'ch_open');
+  const win = c.players.find((p) => p.winner);
+  $('#rmWin').hidden = !over;
+  $('#rmWin').textContent = c.status === 'void' ? t('ch_void') : win ? (win.me ? t('ch_you_won') : t('ch_won').replace('{n}', win.name || '')) : '';
+  const here = c.players.filter((p) => p.here || p.me).length;
+  let st = '';
+  if (!over && c.mode === 'live') st = c.status === 'live' ? (c.myState === 'done' ? t('ch_played_wait') : t('ch_live_now')) : c.host ? (here < 2 ? t('ch_wait_players') : '') : c.joined ? t('ch_wait_host') : '';
+  if (!over && c.mode === 'open') st = `${t('ch_ends_in').replace('{t}', timeLeft(c.endsMs - c.now))} ${c.myState === 'joined' ? t('ch_one_turn') : c.myState === 'done' ? t('ch_played_wait') : ''}`;
+  $('#rmStatus').textContent = st;
+  $('#rmName').hidden = !!chMe.name || c.joined || c.status !== 'open';
+
+  const ol = $('#rmList');
+  ol.innerHTML = '';
+  for (const p of c.players) {
+    const li = document.createElement('li');
+    li.className = [p.me ? 'me' : '', p.out ? 'out' : ''].join(' ').trim();
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = p.place || '·';
+    const who = document.createElement('span'); who.className = 'who'; who.textContent = p.name || t('fb_anon');
+    const tags = [p.me ? t('fb_you') : '', p.host ? t('ch_host') : ''].filter(Boolean).join(' · ');
+    if (tags) { const sm = document.createElement('small'); sm.textContent = tags; who.append(sm); }
+    const sc = document.createElement('span'); sc.className = 'sc';
+    const sub = document.createElement('small');
+    if (p.state === 'done') { sc.textContent = p.out ? '0' : p.score; sub.textContent = p.out ? t('ch_out') : c.mode === 'live' ? `${(p.surviveMs / 1000).toFixed(1)} ${t('ch_secs')}` : `${p.touches} ${t('touches').toLowerCase()}`; }
+    else if (p.state === 'playing') { sc.textContent = p.touches; sub.textContent = t('ch_playing'); }
+    else { sc.textContent = ''; sub.textContent = c.mode === 'live' && c.status === 'open' ? t(p.here || p.me ? 'ch_here' : 'ch_away') : t('ch_not_yet'); }
+    sc.append(sub);
+    li.append(n, who, sc);
+    ol.append(li);
+  }
+
+  const act = $('#rmAct');
+  let label = '', run = null, off = false;
+  if (over) { label = t('ch_again'); run = () => openChal(); }
+  else if (!c.joined) { if (c.status === 'open' && !c.full) { label = t('ch_join'); run = joinRoom; } }
+  else if (c.mode === 'live' && c.status === 'open' && c.host) { label = t('ch_start'); run = goRoom; off = here < 2; }
+  else if (c.mode === 'open' && c.status === 'open' && c.myState === 'joined') { label = t('ch_play'); run = playTurn; }
+  act.hidden = !label;
+  act.textContent = label;
+  act.disabled = off;
+  act.onclick = run;
+  $('#rmShare').hidden = !(c.status === 'open' && !c.full) && !(win && win.me);
+  $('#rmShare').textContent = win && win.me ? t('share_score') : t('ch_invite');
+  $('#rmEnd').hidden = !(c.mode === 'open' && c.status === 'open' && c.host && c.players.length > 1 && c.players.every((p) => p.state === 'done'));
+
+  // Live: the host has said go. Take the round from the server, then start with everyone else at the same moment.
+  if (c.mode === 'live' && c.status === 'live' && c.myState === 'joined' && !launching) goLive();
+}
+async function roomDo(fn) {
+  $('#errRoom').textContent = '';
+  $('#rmAct').disabled = true;
+  try { const d = await fn(); if (d && d.challenge) { takeRoom(d); drawRoom(); watchRoom(); } } catch (e) { $('#rmAct').disabled = false; $('#errRoom').textContent = errText(e); }
+}
+function joinRoom() {
+  if (wantName($('#rmName'), $('#inRmName'), $('#errRoom'))) return;
+  roomDo(() => chPost(`/${room.code}/join`));
+}
+$('#rmName').addEventListener('submit', async (ev) => { ev.preventDefault(); if (await saveChName($('#inRmName'), $('#errRoom'))) { $('#rmName').hidden = true; joinRoom(); } });
+const goRoom = () => roomDo(() => chPost(`/${room.code}/go`));
+$('#rmEnd').addEventListener('click', () => roomDo(() => chPost(`/${room.code}/end`)));
+async function playTurn() {
+  $('#errRoom').textContent = '';
+  $('#rmAct').disabled = true;
+  try {
+    const r = await chPost(`/${room.code}/start`);
+    stopRoom();
+    start({ challenge: { code: room.code, seed: r.seed, env: r.env, live: false } });
+  } catch (e) { $('#rmAct').disabled = false; $('#errRoom').textContent = errText(e); }
+}
+async function goLive() {
+  launching = true;
+  $('#rmReady').hidden = false;
+  snd.unlock();
+  try {
+    const code = room.code, r = await chPost(`/${code}/start`);
+    await wait(Math.max(0, Math.min(8000, r.startMs - r.now))); // r.now is the server's clock at the answer
+    $('#rmReady').hidden = true;
+    if (!onScreen('room') || !room || room.code !== code) return; // the player walked away
+    stopRoom();
+    start({ challenge: { code, seed: r.seed, env: r.env, live: true } });
+  } catch (e) {
+    $('#rmReady').hidden = true;
+    $('#errRoom').textContent = errText(e);
+  }
+}
+$('#rmBack').addEventListener('click', () => { stopRoom(); room = null; openChal(); });
+$('#rmShare').addEventListener('click', async () => {
+  const won = room.players.find((p) => p.winner && p.me);
+  const url = won ? `${location.origin}/` : `${location.origin}/?ch=${room.code}`;
+  const text = won ? t('ch_share_won').replace('{s}', won.score) : t('ch_share').replace('{code}', room.code);
+  if (navigator.share) { try { await navigator.share({ title: 'Danadana', text, url }); } catch { /* closed without sharing */ } return; }
+  window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, '_blank', 'noopener');
+});
+
+// Live play: tell the server how far this phone has got, and show how the others are doing.
+function drawRivals() {
+  const box = $('#rivals'), others = room ? room.players.filter((p) => !p.me) : [];
+  box.innerHTML = '';
+  for (const p of others) {
+    const s = document.createElement('span');
+    if (p.state === 'done') s.className = 'out';
+    s.textContent = p.name || t('fb_anon');
+    const b = document.createElement('b'); b.textContent = p.touches; s.append(b);
+    box.append(s);
+  }
+  const playing = game && onScreen('game') && !$('#result').classList.contains('on');
+  $('#lastUp').hidden = !(playing && others.length > 0 && others.every((p) => p.state === 'done'));
+}
+function startBeat(code, touches) {
+  drawRivals();
+  beatTimer = setInterval(async () => {
+    try { takeRoom(await chPost(`/${code}/beat`, { touches: touches() })); drawRivals(); } catch { /* a missed beat is fine */ }
+  }, 1500);
+}
+function keepChPending(v) {
+  try { if (v) localStorage.setItem(CH_PENDING, JSON.stringify({ ...v, at: Date.now() })); else localStorage.removeItem(CH_PENDING); } catch {}
+}
+// Send the touch log for scoring. Tries three times; the log is kept on the phone until the server has it.
+async function handInCh(p, quiet = false) {
+  keepChPending(p);
+  let res = null, err = null;
+  for (let i = 0; i < 3 && !res; i++) {
+    try { res = await chPost(`/${p.code}/finish`, { log: p.log }); } catch (e) { err = e; if (e.status && e.status < 500) break; await wait(1500); }
+  }
+  if (quiet) { if (res || (err && err.status && err.status < 500)) keepChPending(null); return; }
+  $('#btnRoom').disabled = false;
+  if (!res) {
+    $('#resBest').textContent = '';
+    if (err && err.status && err.status < 500) { keepChPending(null); $('#resErr').textContent = errText(err); return; }
+    $('#resErr').textContent = t('res_send_fail');
+    $('#btnRetry').hidden = false;
+    $('#btnRetry').onclick = () => { $('#btnRetry').hidden = true; $('#resErr').textContent = ''; $('#resBest').textContent = t('ch_sending'); $('#btnRoom').disabled = true; handInCh(p); };
+    return;
+  }
+  keepChPending(null);
+  takeRoom(res);
+  const me = room.players.find((x) => x.me), win = room.players.find((x) => x.winner);
+  if (me) { $('#resScore').textContent = me.score; $('#resTouches').textContent = me.touches; } // the server's score is the one that counts
+  $('#resBest').textContent = room.status === 'void' ? t('ch_void') : win ? (win.me ? t('ch_you_won') : t('ch_won').replace('{n}', win.name || '')) : t('ch_played_wait');
+  if (isLocal) window.__lastChallenge = res;
+}
+$('#btnRoom').addEventListener('click', () => { leaveGame(); if (room) enterRoom({ challenge: room }); else openChal(); });
+
+// A link from a friend: danadana.co.tz/?ch=CODE opens that challenge. A score that never reached the server goes now.
+(() => {
+  try {
+    const p = JSON.parse(localStorage.getItem(CH_PENDING) || 'null');
+    if (p && Date.now() - p.at < 6 * 60000) handInCh(p, true); else if (p) keepChPending(null);
+  } catch {}
+  const code = (new URLSearchParams(location.search).get('ch') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length === 6) openRoom(code);
+})();
 
 // danadana.co.tz/?snd=1 shows what the sound system is doing, for checking a phone that stays silent.
 if (new URLSearchParams(location.search).has('snd')) {

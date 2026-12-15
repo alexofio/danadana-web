@@ -128,11 +128,11 @@ body {
 .step[hidden], #newBits[hidden] { display: none; }
 .step h2 { margin: 0; font-size: 22px; }
 .hint { margin: 0; color: var(--muted); }
-.step input:not([type="checkbox"]) {
+.step input:not([type="checkbox"]), #chal .nick input, #room .nick input {
   width: 100%; min-height: 56px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--navy-2);
   color: var(--ink); font: inherit; font-size: 22px; font-weight: 700; padding: 0 16px; letter-spacing: 0.04em;
 }
-.step input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+.step input:focus, #chal .nick input:focus, #room .nick input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
 #inCode { text-align: center; letter-spacing: 0.4em; }
 #newBits { display: grid; gap: 4px; }
 .tick { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; min-height: 44px; }
@@ -211,3 +211,34 @@ body {
 .char { height: 96px; border-radius: 14px; border: 3px solid var(--line); background: var(--navy-2) center bottom / auto 88% no-repeat; padding: 0; cursor: pointer; }
 .char[aria-checked="true"] { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(253, 188, 2, .25); }
 .avview { width: min(50vw, 200px); }
+
+/* ---------- challenges between friends ---------- */
+#btnChal { flex-direction: column; gap: 2px; }
+.chmodes { display: grid; gap: 10px; }
+.chmode { flex-direction: column; align-items: flex-start; text-align: left; gap: 4px; padding: 14px 18px; border-radius: var(--radius); }
+.chmode span { font-size: 17px; }
+.chmode small { line-height: 1.35; }
+.chlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.chlist li { display: grid; }
+.chlist button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; text-align: left; padding: 12px; min-height: 48px; background: var(--navy-2); border: 0; border-radius: 12px; color: var(--ink); font: inherit; font-weight: 700; }
+.chlist .code { font-variant-numeric: tabular-nums; letter-spacing: 0.08em; color: var(--gold); }
+.chlist small { color: var(--muted); font-weight: 600; font-size: 12px; }
+.chlist .empty { color: var(--muted); font-weight: 600; text-align: center; padding: 10px; }
+.rmcode { display: grid; justify-items: center; gap: 2px; padding: 14px; border: 1px dashed var(--line); border-radius: var(--radius); background: var(--navy-3); }
+.rmcode small { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
+.rmcode b { font-size: 38px; font-weight: 800; letter-spacing: 0.16em; color: var(--gold); line-height: 1.1; }
+.rmwin { margin: 0; text-align: center; font-size: 24px; font-weight: 800; font-style: italic; color: var(--gold); }
+#room .rank li.out { opacity: 0.6; }
+#room .rank .sc small { display: block; font-size: 11px; font-weight: 600; color: var(--muted); text-align: right; }
+.rmready { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(11, 18, 40, 0.86); }
+.rmready[hidden] { display: none; }
+.rmready b { font-size: 44px; font-weight: 800; font-style: italic; color: var(--gold); }
+.rivals { position: absolute; left: 0; right: 0; top: 74px; display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px; pointer-events: none; }
+.rivals[hidden], .lastup[hidden] { display: none; }
+.rivals span { background: rgba(11, 18, 40, 0.72); border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px; font-size: 12px; font-weight: 700; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rivals span b { color: var(--gold); margin-left: 5px; font-variant-numeric: tabular-nums; }
+.rivals span.out { opacity: 0.55; text-decoration: line-through; }
+.lastup { position: absolute; left: 14px; right: 14px; top: 104px; margin: 0; text-align: center; font-weight: 800; color: var(--gold); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); pointer-events: none; }
+#inChCode { text-transform: uppercase; letter-spacing: 0.12em; }
+#room .rank li, #chal .hint { text-align: left; }
+#chal .nick input, #room .nick input { font-size: 17px; }

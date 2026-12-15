@@ -64,6 +64,7 @@
     <button id="btnRanked" class="btn ghost" disabled>
       <span id="rankedLabel"></span><small id="rankedSub"></small>
     </button>
+    <button id="btnChal" class="btn ghost"><span data-t="ch_btn"></span><small data-t="ch_btn_d"></small></button>
     <p class="err" id="errHome" role="alert"></p>
     <button id="btnBoard" class="btn ghost" hidden data-t="board_btn"></button>
 
@@ -196,6 +197,53 @@
     <p class="err" id="errFb" role="alert"></p>
   </section>
 
+  <section id="chal" class="screen">
+    <header class="top">
+      <button id="chBack" class="link" data-t="back"></button>
+      <span class="proto" id="chWins"></span>
+    </header>
+    <h2 class="boardh" data-t="ch_h"></h2>
+    <p class="hint" data-t="ch_intro"></p>
+    <form id="chName" class="nick" hidden novalidate>
+      <input id="inChName" autocomplete="nickname" maxlength="16" data-ph="fb_name_p">
+      <button class="btn ghost" data-t="fb_save"></button>
+    </form>
+    <p class="err" id="errChName" role="alert"></p>
+    <h2 class="label" data-t="ch_new"></h2>
+    <div class="chmodes">
+      <button id="chLive" class="btn ghost chmode"><span data-t="ch_live"></span><small data-t="ch_live_d"></small></button>
+      <button id="chOpen" class="btn ghost chmode"><span data-t="ch_open"></span><small data-t="ch_open_d"></small></button>
+    </div>
+    <h2 class="label" data-t="ch_code_h"></h2>
+    <form id="chJoin" class="nick" novalidate>
+      <input id="inChCode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" data-ph="ch_code_p">
+      <button class="btn ghost" data-t="ch_join"></button>
+    </form>
+    <p class="err" id="errChal" role="alert"></p>
+    <h2 class="label" data-t="ch_mine"></h2>
+    <ul class="chlist" id="chMine"></ul>
+  </section>
+
+  <section id="room" class="screen">
+    <header class="top">
+      <button id="rmBack" class="link" data-t="back"></button>
+      <span class="proto" id="rmMode"></span>
+    </header>
+    <div class="rmcode"><small data-t="ch_code_p"></small><b id="rmCode"></b></div>
+    <p class="rmwin" id="rmWin" hidden></p>
+    <p class="hint" id="rmStatus"></p>
+    <form id="rmName" class="nick" hidden novalidate>
+      <input id="inRmName" autocomplete="nickname" maxlength="16" data-ph="fb_name_p">
+      <button class="btn ghost" data-t="fb_save"></button>
+    </form>
+    <ol class="rank" id="rmList"></ol>
+    <p class="err" id="errRoom" role="alert"></p>
+    <button id="rmAct" class="btn primary" hidden></button>
+    <button id="rmShare" class="btn ghost" data-t="ch_invite"></button>
+    <button id="rmEnd" class="btn ghost" hidden data-t="ch_end"></button>
+    <div id="rmReady" class="rmready" hidden><b data-t="ch_ready"></b></div>
+  </section>
+
   <section id="game" class="screen">
     <div id="stage" class="stage" aria-hidden="true">
       <img id="sceneStill" alt="">
@@ -207,6 +255,8 @@
       <div class="mult" id="hudMult"></div>
       <div class="right"><small data-t="touches"></small><b id="hudTouches">0</b></div>
     </div>
+    <div id="rivals" class="rivals" hidden></div>
+    <p id="lastUp" class="lastup" hidden data-t="ch_last"></p>
     <div id="result" class="result">
       <div class="card">
         <p id="resReason" class="reason"></p>
@@ -225,6 +275,7 @@
         <p id="resNameErr" class="err" role="alert"></p>
         <p id="resErr" class="err" role="alert"></p>
         <button id="btnRetry" class="btn ghost" hidden data-t="retry"></button>
+        <button id="btnRoom" class="btn primary" hidden data-t="ch_results"></button>
         <button id="btnAgain" class="btn primary" data-t="again"></button>
         <button id="btnShareRes" class="btn ghost" data-t="share_score"></button>
         <button id="btnBack" class="btn ghost" data-t="back"></button>

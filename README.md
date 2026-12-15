@@ -46,3 +46,10 @@ the custom domains in `wrangler.jsonc` then get their DNS records and certificat
 The pictures are drawn once (tone 4, gold jersey). `scenes.js` recolours them on the phone for any other choice, using a mask per picture in `public/img/mask/` (0 nothing, 128 skin, 255 jersey; made by `tools` outside this repo from the pictures). Masks are fetched only when a player picks a non-default look. The choice is kept in `dd_avatar` and, when signed in, sent to `/me`.
 
 Characters: `scenes.js` `SETS` holds four full sets of 18 pose pictures: the man (`img/player-*.webp`) and three women (`img/f-bun-*`, `img/f-afro-*`, `img/f-braids-*`), each with its masks. `setLook` switches the set; a phone fetches only the chosen character. Saved as `gender` + `hair` (`fade`, `cornrows`, `afro`, `braids`) with `tone` and `topColour`.
+
+## Challenges between friends (free)
+
+Home → "Changamoto na marafiki". A host starts a challenge and shares `/?ch=CODE`; up to five phones get the same ball
+on the street. Live: the host starts everyone together and the last one juggling wins. Own time: one turn each within
+24 hours, best score wins. No sign-in and no tokens: a player is this phone's device key with a nickname, as on the
+free board. The page polls the portal (`/danadana/api/ch/*`); scores are counted there from the touch log.
