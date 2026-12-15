@@ -126,14 +126,12 @@ export function wearLogo() {
 }
 
 // ----- the full-page advert after every few free rounds -----
-const N_KEY = 'dd_ad_n';
-// A free round (practice or a free challenge) has just ended. Returns true when an advert is on its way.
-export function afterFreeRound(labels) {
-  if (!live || !live.interstitial.length) return false;
-  let n = 0;
-  try { n = Number(sessionStorage.getItem(N_KEY) || 0) + 1; sessionStorage.setItem(N_KEY, String(n)); } catch { return false; }
-  if (n % live.every !== 0) return false;
-  const ad = pick(live.interstitial), box = $('#adInter'), close = $('#adClose');
+// Who is looking: { signedIn, balance, left, tokens, campaign } from the app. A signed-in player with tokens sees no
+// full-page advert; one with an empty wallet earns tokens for each advert watched (up to the day's limit).
+let who = () => ({ signedIn: false }), onReward = () => {}, say = (k) => k;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function showInter(rewarded, delay) {
+  const ad = pick(live.interstitial), box = $('#adInter'), close = $('#adClose'), note = $('#adNote'), me = who();
   clearTimeout(interTimer);
   interTimer = setTimeout(() => {
     const im = box.querySelector('img'), vd = box.querySelector('video');
@@ -141,25 +139,63 @@ export function afterFreeRound(labels) {
     if (ad.video) { im.removeAttribute('src'); vd.src = ad.src; vd.play().catch(() => {}); } else im.src = ad.src;
     box.dataset.id = ad.id;
     box.classList.toggle('link', !!ad.link);
+    note.className = 'adnote';
+    note.textContent = rewarded ? say('ad_earn').replace('{n}', me.tokens) : !me.signedIn && live.reward ? say('ad_guest').replace('{n}', live.reward) : '';
     box.hidden = false;
     count(ad);
     flush();
+    // the hold is timed by the server from this call
+    const opened = rewarded ? api('/ads/reward', { method: 'POST', body: { campaign: me.campaign, ad: ad.id } }).catch(() => null) : Promise.resolve(null);
     let left = live.seconds;
     close.disabled = true;
+    const done = async () => {
+      const rw = await opened;
+      if (rw) {
+        let res = null;
+        for (let k = 0; k < 3 && !res; k++) {
+          try { res = await api(`/ads/reward/${rw.id}/claim`, { method: 'POST', body: {} }); } catch (e) { if (e.code !== 'reward_early' && e.code !== 'offline') break; await sleep(1200); }
+        }
+        if (res && !box.hidden) { note.textContent = say('ad_earned').replace('{n}', res.tokens); note.className = 'adnote won'; }
+        if (res) onReward(res);
+      } else if (rewarded) note.textContent = '';
+      close.disabled = false;
+      close.textContent = say('ad_close');
+    };
     const tick = () => {
       if (box.hidden) return;
-      if (left <= 0) { close.disabled = false; close.textContent = labels.close; return; }
-      close.textContent = labels.wait.replace('{n}', left);
+      if (left <= 0) { done(); return; }
+      close.textContent = say('ad_wait').replace('{n}', left);
       left -= 1;
       interTimer = setTimeout(tick, 1000);
     };
     tick();
-  }, 900);
+  }, delay);
+}
+const N_KEY = 'dd_ad_n';
+// A free round (practice or a free challenge) has just ended. Returns true when an advert is on its way.
+export function afterFreeRound() {
+  if (!live || !live.interstitial.length) return false;
+  const me = who();
+  if (me.signedIn && me.balance > 0) return false; // players with tokens see no full-page advert
+  let n = 0;
+  try { n = Number(sessionStorage.getItem(N_KEY) || 0) + 1; sessionStorage.setItem(N_KEY, String(n)); } catch { return false; }
+  if (n % live.every !== 0) return false;
+  showInter(me.signedIn && me.balance === 0 && me.left > 0 && me.tokens > 0, 900);
+  return true;
+}
+// The Ranked button with an empty wallet: watch an advert now for free tokens. False when there is none to offer.
+export function offerReward() {
+  const me = who();
+  if (!live || !live.interstitial.length || !(me.signedIn && me.balance === 0 && me.left > 0 && me.tokens > 0)) return false;
+  showInter(true, 0);
   return true;
 }
 
-export async function initAds(getDevice) {
+export async function initAds(getDevice, hooks = {}) {
   device = getDevice;
+  if (hooks.who) who = hooks.who;
+  if (hooks.onReward) onReward = hooks.onReward;
+  if (hooks.say) say = hooks.say;
   try { live = await api('/ads', { auth: false }); } catch { live = null; }
   if (!live || !live.on) { live = null; return; }
   $('#adBanner').addEventListener('click', () => open(bannerAd));

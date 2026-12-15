@@ -305,7 +305,7 @@ body {
 .adbanner small, .adtag { position: absolute; left: 6px; top: 5px; font-size: 9px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; background: rgba(11, 18, 40, 0.62); border-radius: 4px; padding: 1px 5px; }
 #app.has-ad .screen:not(#game) { padding-bottom: calc(116px + env(safe-area-inset-bottom)); }
 #app.has-ad .result .card { padding-bottom: calc(116px + env(safe-area-inset-bottom)); }
-.adinter { position: absolute; inset: 0; z-index: 30; display: grid; grid-template-rows: 1fr auto; gap: 12px; justify-items: center; align-items: center; padding: 34px 16px calc(16px + env(safe-area-inset-bottom)); background: rgba(5, 9, 22, 0.94); }
+.adinter { position: absolute; inset: 0; z-index: 30; display: grid; grid-template-rows: 1fr auto auto; gap: 12px; justify-items: center; align-items: center; padding: 34px 16px calc(16px + env(safe-area-inset-bottom)); background: rgba(5, 9, 22, 0.94); }
 .adinter img[hidden], .adinter video[hidden] { display: none; }
 .adinter img, .adinter video { max-width: 100%; max-height: 100%; min-height: 0; border-radius: 14px; object-fit: contain; }
 .adinter.link img, .adinter.link video { cursor: pointer; }
@@ -320,3 +320,6 @@ body {
   #app.has-ad .result .big { font-size: 48px; }
   #app.has-ad .result .stats div { padding: 6px; }
 }
+.adnote { margin: 0; min-height: 1.3em; text-align: center; font-weight: 700; font-size: 15px; color: var(--yellow, #FDBC02); }
+.adnote.won { color: #36D399; font-size: 17px; }
+.adnote:empty { display: none; }

@@ -1,7 +1,7 @@
 import { Game } from './game.js';
 import { mountScene, unmountScene, motionWanted, setMotion, setLook, drawPose, TONES, KIT, PARTS, HAIR, charOf, standSrc } from './scenes.js';
 import * as snd from './audio.js';
-import { initAds, placeBoards, wearLogo, afterFreeRound } from './ads.js';
+import { initAds, placeBoards, wearLogo, afterFreeRound, offerReward } from './ads.js';
 import { STRINGS, getLang, setLang } from './i18n.js';
 import { api, token, setToken } from './api.js';
 
@@ -134,7 +134,7 @@ function start(opts = {}) {
         if (playEnv === 'mtaani') postFree(r);
       }
       lastScore = r.score;
-      if (!ranked) afterFreeRound({ wait: t('ad_wait'), close: t('ad_close') }); // ranked rounds are advert-free
+      if (!ranked) afterFreeRound(); // ranked rounds are advert-free
       try { localStorage.setItem('dd_played', '1'); } catch {}
       $('#homeHow').hidden = true; // the steps stay under Menu → How to play
       $('#result').classList.add('on');
@@ -382,9 +382,11 @@ async function startRanked() {
   try {
     const r = await api('/rounds', { method: 'POST', body: { campaign: campaign.code } });
     $('#walBal').textContent = Number(r.balance).toLocaleString('en');
+    if (wal) wal.balance = Number(r.balance);
+    refreshWallet().catch(() => {}); // the balance decides whether full-page adverts show
     start({ round: r.round });
   } catch (e) {
-    if (e.code === 'no_tokens') { $('#btnWallet').click(); setTimeout(() => { $('#errWallet').textContent = errText(e); }, 600); } else { show('home'); $('#errHome').textContent = errText(e); }
+    if (e.code === 'no_tokens' && offerReward()) { show('home'); } else if (e.code === 'no_tokens') { $('#btnWallet').click(); setTimeout(() => { $('#errWallet').textContent = errText(e); }, 600); } else { show('home'); $('#errHome').textContent = errText(e); }
   } finally {
     b.disabled = false;
   }
@@ -1102,7 +1104,12 @@ $('#btnRoom').addEventListener('click', () => { leaveGame(); if (room) enterRoom
 try { if (localStorage.getItem('dd_played')) $('#homeHow').hidden = true; } catch {}
 drawChip();
 
-initAds(device);
+initAds(device, {
+  say: (k) => t(k),
+  // a signed-in player's wallet decides: tokens = no full-page advert; empty = an advert that pays tokens
+  who: () => ({ signedIn: !!player, balance: player && wal ? Number(wal.balance) : null, left: wal?.adReward?.left || 0, tokens: wal?.adReward?.tokens || 0, campaign: campaign?.code }),
+  onReward: () => { $('#errHome').textContent = ''; refreshWallet().catch(() => {}); },
+});
 
 // danadana.co.tz/?snd=1 shows what the sound system is doing, for checking a phone that stays silent.
 if (new URLSearchParams(location.search).has('snd')) {
