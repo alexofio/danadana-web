@@ -242,3 +242,6 @@ body {
 #inChCode { text-transform: uppercase; letter-spacing: 0.12em; }
 #room .rank li, #chal .hint { text-align: left; }
 #chal .nick input, #room .nick input { font-size: 17px; }
+#chal, #room { padding: 14px 18px calc(14px + env(safe-area-inset-bottom)); gap: 12px; overflow-y: auto; }
+#chal .label, #room .label { margin: 4px 0 0; }
+#chWins:empty { visibility: hidden; }
