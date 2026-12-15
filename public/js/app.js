@@ -744,7 +744,7 @@ $('#pfBack').addEventListener('click', () => { show('menu'); drawMenu(); });
 
 // How to play, help, terms and privacy, play responsibly: short pages of text.
 const INFO = {
-  how: { h: 'how', list: ['how1', 'how2', 'how3', 'how4', 'how5', 'how6'] },
+  how: { h: 'how', shots: [['how1', 'tap'], ['how2', 'trick'], ['how4', 'streak'], ['how3', 'drop']], p: ['how5', 'how6'] },
   help: { h: 'mn_help', qa: [1, 2, 3, 4, 5] },
   terms: { h: 'mn_terms', p: ['terms_p1', 'terms_p2', 'terms_p3'] },
   play: { h: 'play', p: ['play_p1', 'play_p2', 'play_p3'] },
@@ -754,7 +754,18 @@ function openInfo(key) {
   $('#infH').textContent = t(d.h);
   box.innerHTML = '';
   const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
-  if (d.list) { const ol = document.createElement('ol'); d.list.forEach((k) => ol.append(el('li', t(k)))); box.append(ol); }
+  if (d.shots) { // pictures taken from the game itself, one per step, in the player's language
+    const grid = document.createElement('div');
+    grid.className = 'shots';
+    d.shots.forEach(([k, img], i) => {
+      const fig = document.createElement('figure'), im = new Image(), cap = el('figcaption', t(k)), n = el('b', String(i + 1));
+      im.src = `img/how/${img}-${lang === 'en' ? 'en' : 'sw'}.webp`;
+      im.width = 360; im.height = 360; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async';
+      fig.append(im, n, cap);
+      grid.append(fig);
+    });
+    box.append(grid);
+  }
   if (d.qa) d.qa.forEach((n) => box.append(el('h3', t(`help_q${n}`)), el('p', t(`help_a${n}`))));
   if (d.p) d.p.forEach((k) => box.append(el('p', t(k))));
   show('info');

@@ -282,3 +282,8 @@ body {
 .inf h3 { margin: 16px 0 4px; font-size: 16px; }
 .inf p, .inf li { margin: 0 0 8px; color: var(--muted); line-height: 1.5; }
 .inf ol { margin: 0; padding-left: 22px; }
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.shots figure { position: relative; margin: 0; background: var(--navy-2); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.shots img { display: block; width: 100%; height: auto; aspect-ratio: 1; background: var(--navy-3); }
+.shots b { position: absolute; left: 8px; top: 8px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: var(--gold-ink); font-size: 14px; font-weight: 800; }
+.shots figcaption { padding: 8px 10px 10px; font-size: 13px; line-height: 1.4; color: var(--ink); font-weight: 600; }
