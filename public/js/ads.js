@@ -39,7 +39,7 @@ function bannerWanted() {
 }
 // The banner is not always on: it slides up from the bottom, stays a while, eases back down out of sight, rests,
 // and comes back with the next advert.
-const BANNER_ON = 12000, BANNER_OFF = 9000;
+const BANNER_ON = 12000, BANNER_OFF = 60000;
 let bannerUp = false, bannerFlip = 0; // is it up, and when it next changes
 function drawBanner(force) {
   const box = $('#adBanner'), want = bannerWanted(), now = Date.now();
@@ -143,7 +143,7 @@ export function wearLogo() {
 // ----- the full-page advert after every few free rounds -----
 // Who is looking: { signedIn, balance, left, tokens, campaign } from the app. A signed-in player with tokens sees no
 // full-page advert; one with an empty wallet earns tokens for each advert watched (up to the day's limit).
-let who = () => ({ signedIn: false }), onReward = () => {}, say = (k) => k;
+let who = () => ({ signedIn: false }), onReward = () => {}, say = (k) => k, onInter = () => {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function showInter(rewarded, delay) {
   const ad = pick(live.interstitial), box = $('#adInter'), close = $('#adClose'), note = $('#adNote'), me = who();
@@ -157,6 +157,7 @@ function showInter(rewarded, delay) {
     note.className = 'adnote';
     note.textContent = rewarded ? say('ad_earn').replace('{n}', me.tokens) : !me.signedIn && live.reward ? say('ad_guest').replace('{n}', live.reward) : '';
     box.hidden = false;
+    onInter(true); // the game behind stands still and goes silent
     count(ad);
     flush();
     // the hold is timed by the server from this call
@@ -211,11 +212,12 @@ export async function initAds(getDevice, hooks = {}) {
   if (hooks.who) who = hooks.who;
   if (hooks.onReward) onReward = hooks.onReward;
   if (hooks.say) say = hooks.say;
+  if (hooks.onInter) onInter = hooks.onInter;
   try { live = await api('/ads', { auth: false }); } catch { live = null; }
   if (!live || !live.on) { live = null; return; }
   $('#adBanner').addEventListener('click', () => open(bannerAd));
   for (const el of $('#adInter').querySelectorAll('img, video')) el.addEventListener('click', () => open(live.interstitial.find((a) => a.id === $('#adInter').dataset.id)));
-  $('#adClose').addEventListener('click', () => { const v = $('#adInter video'); v.pause(); v.removeAttribute('src'); v.load(); $('#adInter').hidden = true; clearTimeout(interTimer); drawBanner(true); });
+  $('#adClose').addEventListener('click', () => { const v = $('#adInter video'); v.pause(); v.removeAttribute('src'); v.load(); $('#adInter').hidden = true; clearTimeout(interTimer); onInter(false); drawBanner(true); });
   // the banner follows the screens: watch which one is on, and the result card
   new MutationObserver(() => drawBanner(false)).observe($('#app'), { attributes: true, attributeFilter: ['class'], subtree: true });
   setInterval(() => drawBanner(false), 1000);

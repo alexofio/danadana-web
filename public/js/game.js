@@ -62,6 +62,13 @@ export class Game {
     this.onHud({ score: 0, touches: 0, mult: 1 });
   }
 
+  // A full-page advert is up: the picture stands still until it is closed. Only ever between rounds.
+  freeze(on) {
+    if (this.state === 'dead' || !!on === !!this.frozen) return;
+    this.frozen = !!on;
+    cancelAnimationFrame(this.raf);
+    if (!on) this.raf = requestAnimationFrame(this.loop);
+  }
   destroy() {
     cancelAnimationFrame(this.raf);
     this.state = 'dead';

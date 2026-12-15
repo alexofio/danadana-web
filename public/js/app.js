@@ -1107,6 +1107,13 @@ drawChip();
 
 initAds(device, {
   say: (k) => t(k),
+  // while a full-page advert is up the round screen is frozen: picture, moving scene and every sound
+  onInter: (up) => {
+    snd.hold(up);
+    if (game) game.freeze(up);
+    const v = $('#stage video');
+    if (v) { if (up) v.pause(); else if ($('#stage').classList.contains('live') && onScreen('game')) v.play().catch(() => {}); }
+  },
   // a signed-in player's wallet decides: tokens = no full-page advert; empty = an advert that pays tokens
   who: () => ({ signedIn: !!player, balance: player && wal ? Number(wal.balance) : null, left: wal?.adReward?.left || 0, tokens: wal?.adReward?.tokens || 0, campaign: campaign?.code }),
   onReward: () => { $('#errHome').textContent = ''; refreshWallet().catch(() => {}); },

@@ -40,7 +40,16 @@ export function setSound(on) {
 // Call from a tap. Makes the audio context (once) and fetches the touch sounds.
 // Phones only let sound start inside a tap, and an iPhone can put it back to sleep (a call, the lock screen,
 // another app), so this runs on every tap anywhere on the page (see the listeners below), not just at round start.
+// A full-page advert is up: all game sound stops dead and stays stopped (taps on the advert must not wake it)
+// until the advert is closed.
+let held = false;
+export function hold(on) {
+  held = !!on;
+  if (!ctx) return;
+  if (held) { ctx.suspend().catch(() => {}); if (hush) hush.pause(); } else if (soundWanted()) unlock();
+}
 export function unlock() {
+  if (held) return;
   if (!soundWanted()) return;
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
