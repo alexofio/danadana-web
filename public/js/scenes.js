@@ -93,39 +93,111 @@ export function unmountScene(stage) {
 // that is drawn at the player's position (between body and the foot, knee or forehead that meets the ball).
 // A fixed character for now: the avatar builder's parts (hair, kit, skin tone) come later as layered pieces.
 export const STAND_H = 560;
-// cx: the middle of his body across the picture (player.js leans and mirrors the picture about it).
-// ax, sy: where the ball meets him: across the picture, and how high above the ground the touching surface is.
-export const POSES = {
-  stand: { src: 'img/player-stand.webp', w: 181, h: 562, cx: 90 },
-  foot: { src: 'img/player-foot.webp', w: 319, h: 515, cx: 150, ax: 201, sy: 186 },
-  knee: { src: 'img/player-knee.webp', w: 347, h: 555, cx: 150, ax: 217, sy: 335 },
-  head: { src: 'img/player-head.webp', w: 244, h: 552, cx: 100, ax: 104, sy: 550 },
-  // drawn 15 Dec 2026 (Higgsfield, same character): the waiting stance, more touches, tricks and reactions
-  ready: { src: 'img/player-ready.webp', w: 299, h: 559, cx: 150 },
-  instep: { src: 'img/player-instep.webp', w: 397, h: 556, cx: 211, ax: 137, sy: 161 },
-  low: { src: 'img/player-low.webp', w: 350, h: 563, cx: 195, ax: 40, sy: 110 },
-  outside: { src: 'img/player-outside.webp', w: 419, h: 565, cx: 220, ax: 310, sy: 239 },
-  heel: { src: 'img/player-heel.webp', w: 374, h: 564, cx: 198, ax: 95, sy: 338 },
-  thigh: { src: 'img/player-thigh.webp', w: 350, h: 547, cx: 199, ax: 229, sy: 308 },
-  chest: { src: 'img/player-chest.webp', w: 405, h: 542, cx: 217, ax: 199, sy: 356 },
-  jumphead: { src: 'img/player-jumphead.webp', w: 256, h: 547, cx: 132, ax: 99, sy: 536 },
-  atw: { src: 'img/player-atw.webp', w: 419, h: 525, cx: 180, ax: 334, sy: 251 },
-  neckstall: { src: 'img/player-neckstall.webp', w: 430, h: 443, cx: 216, ax: 235, sy: 352 },
-  rainbow: { src: 'img/player-rainbow.webp', w: 407, h: 555, cx: 222, ax: 358, sy: 300 },
-  pump: { src: 'img/player-pump.webp', w: 260, h: 612, cx: 133 },
-  slump: { src: 'img/player-slump.webp', w: 260, h: 575, cx: 122 },
-  lunge: { src: 'img/player-lunge.webp', w: 427, h: 512, cx: 248 },
+// The characters. Each is a full set of pose pictures of one person (Higgsfield, 14-15 Dec 2026), with:
+// cx: the middle of the body across the picture (player.js leans and mirrors the picture about it);
+// ax, sy: where the ball meets them: across the picture, and how high above the ground the touching surface is.
+// The three women copy the man's poses one for one, so every move exists for every character.
+const SETS = {
+  m: {
+    stand: { src: 'img/player-stand.webp', w: 181, h: 562, cx: 90 },
+    foot: { src: 'img/player-foot.webp', w: 319, h: 515, cx: 150, ax: 201, sy: 186 },
+    knee: { src: 'img/player-knee.webp', w: 347, h: 555, cx: 150, ax: 217, sy: 335 },
+    head: { src: 'img/player-head.webp', w: 244, h: 552, cx: 100, ax: 104, sy: 550 },
+    // drawn 15 Dec 2026 (Higgsfield, same character): the waiting stance, more touches, tricks and reactions
+    ready: { src: 'img/player-ready.webp', w: 299, h: 559, cx: 150 },
+    instep: { src: 'img/player-instep.webp', w: 397, h: 556, cx: 211, ax: 137, sy: 161 },
+    low: { src: 'img/player-low.webp', w: 350, h: 563, cx: 195, ax: 40, sy: 110 },
+    outside: { src: 'img/player-outside.webp', w: 419, h: 565, cx: 220, ax: 310, sy: 239 },
+    heel: { src: 'img/player-heel.webp', w: 374, h: 564, cx: 198, ax: 95, sy: 338 },
+    thigh: { src: 'img/player-thigh.webp', w: 350, h: 547, cx: 199, ax: 229, sy: 308 },
+    chest: { src: 'img/player-chest.webp', w: 405, h: 542, cx: 217, ax: 199, sy: 356 },
+    jumphead: { src: 'img/player-jumphead.webp', w: 256, h: 547, cx: 132, ax: 99, sy: 536 },
+    atw: { src: 'img/player-atw.webp', w: 419, h: 525, cx: 180, ax: 334, sy: 251 },
+    neckstall: { src: 'img/player-neckstall.webp', w: 430, h: 443, cx: 216, ax: 235, sy: 352 },
+    rainbow: { src: 'img/player-rainbow.webp', w: 407, h: 555, cx: 222, ax: 358, sy: 300 },
+    pump: { src: 'img/player-pump.webp', w: 260, h: 612, cx: 133 },
+    slump: { src: 'img/player-slump.webp', w: 260, h: 575, cx: 122 },
+    lunge: { src: 'img/player-lunge.webp', w: 427, h: 512, cx: 248 },
+  },
+  bun: {
+    stand: { src: 'img/f-bun-stand.webp', w: 152, h: 544, cx: 79 },
+    ready: { src: 'img/f-bun-ready.webp', w: 289, h: 534, cx: 145 },
+    foot: { src: 'img/f-bun-foot.webp', w: 310, h: 501, cx: 168, ax: 217, sy: 180 },
+    instep: { src: 'img/f-bun-instep.webp', w: 369, h: 502, cx: 194, ax: 122, sy: 156 },
+    low: { src: 'img/f-bun-low.webp', w: 329, h: 532, cx: 182, ax: 32, sy: 107 },
+    outside: { src: 'img/f-bun-outside.webp', w: 394, h: 531, cx: 204, ax: 291, sy: 232 },
+    knee: { src: 'img/f-bun-knee.webp', w: 337, h: 540, cx: 175, ax: 240, sy: 325 },
+    thigh: { src: 'img/f-bun-thigh.webp', w: 324, h: 503, cx: 186, ax: 215, sy: 299 },
+    head: { src: 'img/f-bun-head.webp', w: 231, h: 536, cx: 94, ax: 98, sy: 534 },
+    jumphead: { src: 'img/f-bun-jumphead.webp', w: 236, h: 504, cx: 112, ax: 80, sy: 520 },
+    chest: { src: 'img/f-bun-chest.webp', w: 375, h: 503, cx: 201, ax: 184, sy: 345 },
+    atw: { src: 'img/f-bun-atw.webp', w: 387, h: 487, cx: 166, ax: 315, sy: 243 },
+    heel: { src: 'img/f-bun-heel.webp', w: 356, h: 538, cx: 188, ax: 88, sy: 328 },
+    rainbow: { src: 'img/f-bun-rainbow.webp', w: 389, h: 533, cx: 213, ax: 345, sy: 291 },
+    neckstall: { src: 'img/f-bun-neckstall.webp', w: 395, h: 408, cx: 198, ax: 216, sy: 341 },
+    lunge: { src: 'img/f-bun-lunge.webp', w: 404, h: 471, cx: 239 },
+    pump: { src: 'img/f-bun-pump.webp', w: 235, h: 555, cx: 121 },
+    slump: { src: 'img/f-bun-slump.webp', w: 241, h: 539, cx: 114 },
+  },
+  afro: {
+    stand: { src: 'img/f-afro-stand.webp', w: 153, h: 545, cx: 82 },
+    ready: { src: 'img/f-afro-ready.webp', w: 288, h: 542, cx: 144 },
+    foot: { src: 'img/f-afro-foot.webp', w: 308, h: 503, cx: 167, ax: 216, sy: 180 },
+    instep: { src: 'img/f-afro-instep.webp', w: 368, h: 517, cx: 194, ax: 122, sy: 156 },
+    low: { src: 'img/f-afro-low.webp', w: 329, h: 537, cx: 182, ax: 32, sy: 107 },
+    outside: { src: 'img/f-afro-outside.webp', w: 392, h: 539, cx: 204, ax: 291, sy: 232 },
+    knee: { src: 'img/f-afro-knee.webp', w: 331, h: 537, cx: 171, ax: 236, sy: 325 },
+    thigh: { src: 'img/f-afro-thigh.webp', w: 323, h: 507, cx: 184, ax: 213, sy: 299 },
+    head: { src: 'img/f-afro-head.webp', w: 231, h: 543, cx: 96, ax: 100, sy: 534 },
+    jumphead: { src: 'img/f-afro-jumphead.webp', w: 235, h: 510, cx: 112, ax: 80, sy: 520 },
+    chest: { src: 'img/f-afro-chest.webp', w: 373, h: 506, cx: 200, ax: 183, sy: 345 },
+    atw: { src: 'img/f-afro-atw.webp', w: 388, h: 496, cx: 164, ax: 313, sy: 243 },
+    heel: { src: 'img/f-afro-heel.webp', w: 361, h: 543, cx: 192, ax: 92, sy: 328 },
+    rainbow: { src: 'img/f-afro-rainbow.webp', w: 388, h: 531, cx: 212, ax: 344, sy: 291 },
+    neckstall: { src: 'img/f-afro-neckstall.webp', w: 397, h: 409, cx: 198, ax: 216, sy: 341 },
+    lunge: { src: 'img/f-afro-lunge.webp', w: 396, h: 471, cx: 231 },
+    pump: { src: 'img/f-afro-pump.webp', w: 232, h: 548, cx: 118 },
+    slump: { src: 'img/f-afro-slump.webp', w: 238, h: 540, cx: 113 },
+  },
+  braids: {
+    stand: { src: 'img/f-braids-stand.webp', w: 162, h: 546, cx: 92 },
+    ready: { src: 'img/f-braids-ready.webp', w: 287, h: 535, cx: 144 },
+    foot: { src: 'img/f-braids-foot.webp', w: 310, h: 505, cx: 168, ax: 217, sy: 180 },
+    instep: { src: 'img/f-braids-instep.webp', w: 367, h: 512, cx: 196, ax: 124, sy: 156 },
+    low: { src: 'img/f-braids-low.webp', w: 324, h: 535, cx: 180, ax: 30, sy: 107 },
+    outside: { src: 'img/f-braids-outside.webp', w: 392, h: 544, cx: 202, ax: 289, sy: 232 },
+    knee: { src: 'img/f-braids-knee.webp', w: 339, h: 542, cx: 176, ax: 241, sy: 325 },
+    thigh: { src: 'img/f-braids-thigh.webp', w: 324, h: 510, cx: 185, ax: 214, sy: 299 },
+    head: { src: 'img/f-braids-head.webp', w: 252, h: 532, cx: 113, ax: 117, sy: 534 },
+    jumphead: { src: 'img/f-braids-jumphead.webp', w: 244, h: 508, cx: 121, ax: 89, sy: 520 },
+    chest: { src: 'img/f-braids-chest.webp', w: 369, h: 504, cx: 198, ax: 181, sy: 345 },
+    atw: { src: 'img/f-braids-atw.webp', w: 386, h: 498, cx: 166, ax: 315, sy: 243 },
+    heel: { src: 'img/f-braids-heel.webp', w: 356, h: 543, cx: 189, ax: 89, sy: 328 },
+    rainbow: { src: 'img/f-braids-rainbow.webp', w: 386, h: 525, cx: 210, ax: 342, sy: 291 },
+    neckstall: { src: 'img/f-braids-neckstall.webp', w: 396, h: 408, cx: 198, ax: 216, sy: 341 },
+    lunge: { src: 'img/f-braids-lunge.webp', w: 395, h: 479, cx: 230 },
+    pump: { src: 'img/f-braids-pump.webp', w: 234, h: 559, cx: 121 },
+    slump: { src: 'img/f-braids-slump.webp', w: 242, h: 551, cx: 117 },
+  },
 };
+export const CHARACTERS = ['m', 'bun', 'afro', 'braids'];
+export const charOf = (av) => (av && av.gender === 'f' ? ({ cornrows: 'bun', afro: 'afro', braids: 'braids' }[av.hair] || 'bun') : 'm');
+export const standSrc = (ch) => SETS[ch].stand.src;
+export let POSES = SETS.m; // the set in play; setLook switches it
 const CORE = ['stand', 'foot', 'knee', 'head'];
 // On data-saver or 2G only the four core pictures are fetched; player.js falls back to them.
 const conn = typeof navigator !== 'undefined' ? navigator.connection : null;
 const lite = !!(conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || '')));
-for (const [key, p] of Object.entries(POSES)) {
-  if (lite && !CORE.includes(key)) continue;
-  p.img = new Image();
-  p.img.decoding = 'async';
-  p.img.src = p.src;
+function fetchSet(set) {
+  // a character's pictures are fetched the first time that character is chosen
+  for (const [key, p] of Object.entries(set)) {
+    if (p.img || (lite && !CORE.includes(key))) continue;
+    p.img = new Image();
+    p.img.decoding = 'async';
+    p.img.src = p.src;
+  }
 }
+// Nothing is fetched until app.js calls setLook with the player's saved choice, so a phone only downloads its own character.
 const ready = (p) => !!p && !!p.img && p.img.complete && p.img.naturalWidth > 0;
 
 // ----- the player's look: skin tone and jersey colour -----
@@ -189,6 +261,8 @@ export function setLook(av) {
   const top = av && Object.prototype.hasOwnProperty.call(TOPS, av.topColour) ? av.topColour : 'gold';
   look = { tone, top };
   lookKey = `${tone}:${top}`;
+  POSES = SETS[charOf(av)] || SETS.m;
+  fetchSet(POSES);
 }
 // For the builder's preview: one pose, standing height `u` px, feet at (x, y).
 export function drawPose(ctx, key, x, y, u) {

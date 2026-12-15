@@ -1,5 +1,5 @@
 import { Game } from './game.js';
-import { mountScene, unmountScene, motionWanted, setMotion, setLook, drawPose, TONES, TOP_SWATCH } from './scenes.js';
+import { mountScene, unmountScene, motionWanted, setMotion, setLook, drawPose, TONES, TOP_SWATCH, CHARACTERS, charOf, standSrc } from './scenes.js';
 import * as snd from './audio.js';
 import { STRINGS, getLang, setLang } from './i18n.js';
 import { api, token, setToken } from './api.js';
@@ -144,7 +144,7 @@ setLook(avatar);
 function drawAvatar() {
   const c = $('#avView'), x = c.getContext('2d');
   x.clearRect(0, 0, c.width, c.height);
-  return drawPose(x, 'ready', c.width / 2, c.height - 14, c.height - 40) || drawPose(x, 'stand', c.width / 2, c.height - 14, c.height - 40);
+  return drawPose(x, 'ready', c.width / 2, c.height - 14, c.height - 40);
 }
 function previewAvatar() {
   // the recoloured picture needs its mask, which may still be arriving: draw now and again until it is done
@@ -168,7 +168,21 @@ function swatches(box, items, current, pick, label) {
     box.append(b);
   }
 }
+const CHAR_AV = { m: { gender: 'm', hair: 'fade' }, bun: { gender: 'f', hair: 'cornrows' }, afro: { gender: 'f', hair: 'afro' }, braids: { gender: 'f', hair: 'braids' } };
 function showAvatar() {
+  const box = $('#avChars'), cur = charOf(avDraft);
+  box.innerHTML = '';
+  for (const ch of CHARACTERS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'char';
+    b.style.backgroundImage = `url(${standSrc(ch)})`;
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(ch === cur));
+    b.setAttribute('aria-label', t(`av_char_${ch}`));
+    b.addEventListener('click', () => { Object.assign(avDraft, CHAR_AV[ch]); setLook(avDraft); showAvatar(); });
+    box.append(b);
+  }
   swatches($('#avTones'), Object.entries(TONES), avDraft.tone, (k) => { avDraft.tone = Number(k); setLook(avDraft); showAvatar(); }, (k) => t('av_tone_n').replace('{n}', k));
   swatches($('#avTops'), Object.entries(TOP_SWATCH), avDraft.topColour, (k) => { avDraft.topColour = k; setLook(avDraft); showAvatar(); }, (k) => k);
   previewAvatar();
@@ -176,7 +190,7 @@ function showAvatar() {
 $('#btnAvatar').addEventListener('click', () => { avDraft = { ...avatar }; $('#errAv').textContent = ''; show('avatar'); showAvatar(); });
 $('#avBack').addEventListener('click', () => { clearInterval(avTimer); setLook(avatar); show('home'); });
 $('#avSave').addEventListener('click', () => {
-  avatar = { tone: avDraft.tone, topColour: avDraft.topColour };
+  avatar = { gender: avDraft.gender === 'f' ? 'f' : 'm', hair: avDraft.hair || 'fade', tone: avDraft.tone, topColour: avDraft.topColour };
   try { localStorage.setItem('dd_avatar', JSON.stringify(avatar)); } catch {}
   setLook(avatar);
   clearInterval(avTimer);
