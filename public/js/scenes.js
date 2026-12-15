@@ -119,6 +119,46 @@ const SETS = {
     slump: { src: 'img/player-slump.webp', w: 260, h: 575, cx: 122 },
     lunge: { src: 'img/player-lunge.webp', w: 427, h: 512, cx: 248 },
   },
+  punk: {
+    stand: { src: 'img/m-punk-stand.webp', w: 178, h: 572, cx: 90 },
+    ready: { src: 'img/m-punk-ready.webp', w: 302, h: 571, cx: 151 },
+    foot: { src: 'img/m-punk-foot.webp', w: 321, h: 522, cx: 152, ax: 203, sy: 186 },
+    instep: { src: 'img/m-punk-instep.webp', w: 399, h: 557, cx: 211, ax: 137, sy: 161 },
+    low: { src: 'img/m-punk-low.webp', w: 349, h: 564, cx: 195, ax: 40, sy: 110 },
+    outside: { src: 'img/m-punk-outside.webp', w: 420, h: 569, cx: 221, ax: 311, sy: 239 },
+    knee: { src: 'img/m-punk-knee.webp', w: 347, h: 561, cx: 150, ax: 217, sy: 335 },
+    thigh: { src: 'img/m-punk-thigh.webp', w: 351, h: 550, cx: 200, ax: 230, sy: 308 },
+    head: { src: 'img/m-punk-head.webp', w: 242, h: 561, cx: 100, ax: 104, sy: 557 },
+    jumphead: { src: 'img/m-punk-jumphead.webp', w: 258, h: 556, cx: 132, ax: 99, sy: 543 },
+    chest: { src: 'img/m-punk-chest.webp', w: 403, h: 547, cx: 217, ax: 199, sy: 356 },
+    atw: { src: 'img/m-punk-atw.webp', w: 420, h: 528, cx: 180, ax: 334, sy: 251 },
+    heel: { src: 'img/m-punk-heel.webp', w: 376, h: 575, cx: 199, ax: 96, sy: 338 },
+    rainbow: { src: 'img/m-punk-rainbow.webp', w: 406, h: 564, cx: 221, ax: 357, sy: 300 },
+    neckstall: { src: 'img/m-punk-neckstall.webp', w: 432, h: 444, cx: 217, ax: 236, sy: 352 },
+    lunge: { src: 'img/m-punk-lunge.webp', w: 427, h: 521, cx: 248 },
+    pump: { src: 'img/m-punk-pump.webp', w: 260, h: 613, cx: 134 },
+    slump: { src: 'img/m-punk-slump.webp', w: 260, h: 574, cx: 121 },
+  },
+  locs: {
+    stand: { src: 'img/m-locs-stand.webp', w: 179, h: 568, cx: 90 },
+    ready: { src: 'img/m-locs-ready.webp', w: 301, h: 569, cx: 151 },
+    foot: { src: 'img/m-locs-foot.webp', w: 320, h: 520, cx: 152, ax: 203, sy: 186 },
+    instep: { src: 'img/m-locs-instep.webp', w: 398, h: 557, cx: 211, ax: 137, sy: 161 },
+    low: { src: 'img/m-locs-low.webp', w: 352, h: 563, cx: 197, ax: 42, sy: 110 },
+    outside: { src: 'img/m-locs-outside.webp', w: 420, h: 569, cx: 219, ax: 309, sy: 239 },
+    knee: { src: 'img/m-locs-knee.webp', w: 348, h: 560, cx: 151, ax: 218, sy: 335 },
+    thigh: { src: 'img/m-locs-thigh.webp', w: 351, h: 548, cx: 200, ax: 230, sy: 308 },
+    head: { src: 'img/m-locs-head.webp', w: 244, h: 570, cx: 101, ax: 105, sy: 564 },
+    jumphead: { src: 'img/m-locs-jumphead.webp', w: 258, h: 563, cx: 131, ax: 98, sy: 549 },
+    chest: { src: 'img/m-locs-chest.webp', w: 404, h: 544, cx: 217, ax: 199, sy: 356 },
+    atw: { src: 'img/m-locs-atw.webp', w: 417, h: 531, cx: 178, ax: 332, sy: 251 },
+    heel: { src: 'img/m-locs-heel.webp', w: 377, h: 573, cx: 199, ax: 96, sy: 338 },
+    rainbow: { src: 'img/m-locs-rainbow.webp', w: 406, h: 565, cx: 221, ax: 357, sy: 300 },
+    neckstall: { src: 'img/m-locs-neckstall.webp', w: 440, h: 446, cx: 220, ax: 239, sy: 352 },
+    lunge: { src: 'img/m-locs-lunge.webp', w: 429, h: 519, cx: 249 },
+    pump: { src: 'img/m-locs-pump.webp', w: 261, h: 615, cx: 134 },
+    slump: { src: 'img/m-locs-slump.webp', w: 259, h: 581, cx: 122 },
+  },
   bun: {
     stand: { src: 'img/f-bun-stand.webp', w: 152, h: 544, cx: 79 },
     ready: { src: 'img/f-bun-ready.webp', w: 289, h: 534, cx: 145 },
@@ -180,9 +220,9 @@ const SETS = {
     slump: { src: 'img/f-braids-slump.webp', w: 242, h: 551, cx: 117 },
   },
 };
-export const CHARACTERS = ['m', 'bun', 'afro', 'braids'];
+export const CHARACTERS = ['m', 'punk', 'locs', 'bun', 'afro', 'braids'];
 // hairstyles on offer for each gender: the avatar's hair value and the picture set that draws it
-export const HAIR = { m: [['fade', 'm']], f: [['cornrows', 'bun'], ['afro', 'afro'], ['braids', 'braids']] };
+export const HAIR = { m: [['fade', 'm'], ['punk', 'punk'], ['locs', 'locs']], f: [['cornrows', 'bun'], ['afro', 'afro'], ['braids', 'braids']] };
 export const charOf = (av) => { const list = HAIR[av && av.gender === 'f' ? 'f' : 'm']; return (list.find(([h]) => av && h === av.hair) || list[0])[1]; };
 export const standSrc = (ch) => SETS[ch].stand.src;
 export let POSES = SETS.m; // the set in play; setLook switches it
@@ -190,10 +230,10 @@ const CORE = ['stand', 'foot', 'knee', 'head'];
 // On data-saver or 2G only the four core pictures are fetched; player.js falls back to them.
 const conn = typeof navigator !== 'undefined' ? navigator.connection : null;
 const lite = !!(conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || '')));
-function fetchSet(set) {
+function fetchSet(set, only) {
   // a character's pictures are fetched the first time that character is chosen
   for (const [key, p] of Object.entries(set)) {
-    if (p.img || (lite && !CORE.includes(key))) continue;
+    if (p.img || (lite && !CORE.includes(key)) || (only && !only.includes(key))) continue;
     p.img = new Image();
     p.img.decoding = 'async';
     p.img.src = p.src;
@@ -270,13 +310,14 @@ function artOf(p) {
   p.artKey = lookKey;
   return p.art;
 }
-export function setLook(av) {
+// preview: the builder is only trying a look on, so fetch the one picture it shows and not the whole set
+export function setLook(av, preview = false) {
   const tone = TONES[av && av.tone] ? Number(av.tone) : 4;
   look = { tone };
   for (const [part, P] of Object.entries(PARTS)) look[part] = av && Object.prototype.hasOwnProperty.call(KIT, av[P.field]) ? av[P.field] : P.drawn;
   lookKey = `${tone}:${look.top}:${look.bottom}:${look.socks}:${look.boots}`;
   POSES = SETS[charOf(av)] || SETS.m;
-  fetchSet(POSES);
+  fetchSet(POSES, preview ? ['ready'] : null);
 }
 // For the builder's preview: one pose, standing height `u` px, feet at (x, y).
 export function drawPose(ctx, key, x, y, u) {

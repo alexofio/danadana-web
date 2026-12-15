@@ -182,10 +182,10 @@ let avPart = 'top'; // which piece of kit the colour row is showing
 function showAvatar() {
   const g = avDraft.gender === 'f' ? 'f' : 'm';
   for (const b of $('#avGender').children) b.setAttribute('aria-checked', String(b.dataset.g === g));
-  swatches($('#avTones'), Object.entries(TONES), avDraft.tone, (k) => { avDraft.tone = Number(k); setLook(avDraft); showAvatar(); }, (k) => t('av_tone_n').replace('{n}', k));
+  swatches($('#avTones'), Object.entries(TONES), avDraft.tone, (k) => { avDraft.tone = Number(k); setLook(avDraft, true); showAvatar(); }, (k) => t('av_tone_n').replace('{n}', k));
   for (const b of $('#avParts').children) b.setAttribute('aria-selected', String(b.dataset.part === avPart));
   const P = PARTS[avPart];
-  swatches($('#avTops'), Object.entries(KIT), avDraft[P.field] || P.drawn, (k) => { avDraft[P.field] = k; setLook(avDraft); showAvatar(); }, (k) => `${t(`av_p_${avPart}`)}: ${k}`);
+  swatches($('#avTops'), Object.entries(KIT), avDraft[P.field] || P.drawn, (k) => { avDraft[P.field] = k; setLook(avDraft, true); showAvatar(); }, (k) => `${t(`av_p_${avPart}`)}: ${k}`);
   const box = $('#avChars'), styles = HAIR[g];
   if (!styles.some(([h]) => h === avDraft.hair)) avDraft.hair = styles[0][0];
   box.innerHTML = '';
@@ -197,13 +197,13 @@ function showAvatar() {
     b.setAttribute('role', 'radio');
     b.setAttribute('aria-checked', String(hair === avDraft.hair));
     b.setAttribute('aria-label', t(`av_hair_${hair}`));
-    b.addEventListener('click', () => { avDraft.hair = hair; setLook(avDraft); showAvatar(); });
+    b.addEventListener('click', () => { avDraft.hair = hair; setLook(avDraft, true); showAvatar(); });
     box.append(b);
   }
   $('#avHairNote').hidden = styles.length > 1;
   previewAvatar();
 }
-for (const b of $('#avGender').children) b.addEventListener('click', () => { avDraft.gender = b.dataset.g; avDraft.hair = HAIR[b.dataset.g][0][0]; setLook(avDraft); showAvatar(); });
+for (const b of $('#avGender').children) b.addEventListener('click', () => { avDraft.gender = b.dataset.g; avDraft.hair = HAIR[b.dataset.g][0][0]; setLook(avDraft, true); showAvatar(); });
 for (const b of $('#avParts').children) b.addEventListener('click', () => { avPart = b.dataset.part; showAvatar(); });
 $('#btnAvatar').addEventListener('click', () => {
   avDraft = { ...avatar };
@@ -211,7 +211,7 @@ $('#btnAvatar').addEventListener('click', () => {
   $('#errAv').textContent = '';
   $('#inAvName').value = player ? player.displayName || '' : myName();
   show('avatar');
-  setLook(avDraft);
+  setLook(avDraft, true);
   showAvatar();
 });
 $('#avBack').addEventListener('click', () => { clearInterval(avTimer); setLook(avatar); show('menu'); drawMenu(); });
