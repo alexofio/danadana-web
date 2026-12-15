@@ -98,6 +98,7 @@ function start(opts = {}) {
   game = new Game($('#field'), {
     env: playEnv,
     seed: ranked ? ranked.seed : chal ? chal.seed : newSeed(),
+    best: getBest(playEnv),
     bot: botOption(),
     labels: { perfect: t('perfect'), clean: t('clean'), trick: t('trick'), go: t('go') },
     onSound: snd.play,

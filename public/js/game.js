@@ -18,6 +18,7 @@ export class Game {
     this.ctx = canvas.getContext('2d');
     this.env = opts.env;
     this.seed = opts.seed;
+    this.best = Number(opts.best) || 0; // the player's record before this round, for the celebration only
     this.onEnd = opts.onEnd || (() => {});
     this.onHud = opts.onHud || (() => {});
     this.onSound = opts.onSound || (() => {}); // (name, volume 0..1, run): looks and sound stay out of the rules
@@ -170,16 +171,16 @@ export class Game {
       this.loose = { x: px(a.x), y: Math.min(a.y * this.h, floor - this.h * 0.03), vx: (px(a.x) - px(b.x)) / 0.016, vy: reason === 'drop' ? Math.max(vy, this.h * 1.0) : vy, rest: false };
     }
     this.onSound('whistle', 1);
-    this.mover.finish(reason, performance.now());
     this.state = 'over';
     this.endReason = reason;
     this.endWall = performance.now();
     // The result shown is recomputed from the log, exactly as the server will do.
     const result = scoreLog(this.seed, this.env, this.log);
+    this.mover.finish(reason, performance.now(), result.score, this.best); // how he takes it depends on the score
     setTimeout(() => {
       if (this.state === 'dead') return;
       this.onEnd({ ...result, seed: this.seed, env: this.env, log: this.log, rules: RULES.version });
-    }, 900);
+    }, 1400); // long enough to see how the player takes it before the result card covers them
   }
 
   ballAt(t) {

@@ -94,6 +94,8 @@ export function unmountScene(stage) {
 // that is drawn at the player's position (between body and the foot, knee or forehead that meets the ball).
 // A fixed character for now: the avatar builder's parts (hair, kit, skin tone) come later as layered pieces.
 export const STAND_H = 560;
+// Sizes checked pose against pose (15 Dec): the men's basic foot touch was drawn about a tenth small and is scaled up
+// here; the women's foot and knee touches sat 21 to 29 px off centre and are re-centred, so nobody shrinks or shifts sideways at a touch.
 // The characters. Each is a full set of pose pictures of one person (Higgsfield, 14-15 Dec 2026), with:
 // cx: the middle of the body across the picture (player.js leans and mirrors the picture about it);
 // ax, sy: where the ball meets them: across the picture, and how high above the ground the touching surface is.
@@ -101,7 +103,7 @@ export const STAND_H = 560;
 const SETS = {
   m: {
     stand: { src: 'img/player-stand.webp', w: 181, h: 562, cx: 90 },
-    foot: { src: 'img/player-foot.webp', w: 319, h: 515, cx: 150, ax: 201, sy: 186 },
+    foot: { src: 'img/player-foot.webp', w: 351, h: 566, cx: 165, ax: 221, sy: 205 },
     knee: { src: 'img/player-knee.webp', w: 347, h: 555, cx: 150, ax: 217, sy: 335 },
     head: { src: 'img/player-head.webp', w: 244, h: 552, cx: 100, ax: 104, sy: 550 },
     // drawn 15 Dec 2026 (Higgsfield, same character): the waiting stance, more touches, tricks and reactions
@@ -123,7 +125,7 @@ const SETS = {
   punk: {
     stand: { src: 'img/m-punk-stand.webp', w: 178, h: 572, cx: 90 },
     ready: { src: 'img/m-punk-ready.webp', w: 302, h: 571, cx: 151 },
-    foot: { src: 'img/m-punk-foot.webp', w: 321, h: 522, cx: 152, ax: 203, sy: 186 },
+    foot: { src: 'img/m-punk-foot.webp', w: 353, h: 574, cx: 167, ax: 223, sy: 205 },
     instep: { src: 'img/m-punk-instep.webp', w: 399, h: 557, cx: 211, ax: 137, sy: 161 },
     low: { src: 'img/m-punk-low.webp', w: 349, h: 564, cx: 195, ax: 40, sy: 110 },
     outside: { src: 'img/m-punk-outside.webp', w: 420, h: 569, cx: 221, ax: 311, sy: 239 },
@@ -143,7 +145,7 @@ const SETS = {
   locs: {
     stand: { src: 'img/m-locs-stand.webp', w: 179, h: 568, cx: 90 },
     ready: { src: 'img/m-locs-ready.webp', w: 301, h: 569, cx: 151 },
-    foot: { src: 'img/m-locs-foot.webp', w: 320, h: 520, cx: 152, ax: 203, sy: 186 },
+    foot: { src: 'img/m-locs-foot.webp', w: 352, h: 572, cx: 167, ax: 223, sy: 205 },
     instep: { src: 'img/m-locs-instep.webp', w: 398, h: 557, cx: 211, ax: 137, sy: 161 },
     low: { src: 'img/m-locs-low.webp', w: 352, h: 563, cx: 197, ax: 42, sy: 110 },
     outside: { src: 'img/m-locs-outside.webp', w: 420, h: 569, cx: 219, ax: 309, sy: 239 },
@@ -163,11 +165,11 @@ const SETS = {
   bun: {
     stand: { src: 'img/f-bun-stand.webp', w: 152, h: 544, cx: 79 },
     ready: { src: 'img/f-bun-ready.webp', w: 289, h: 534, cx: 145 },
-    foot: { src: 'img/f-bun-foot.webp', w: 310, h: 501, cx: 168, ax: 217, sy: 180 },
+    foot: { src: 'img/f-bun-foot.webp', w: 310, h: 501, cx: 146, ax: 217, sy: 180 },
     instep: { src: 'img/f-bun-instep.webp', w: 369, h: 502, cx: 194, ax: 122, sy: 156 },
     low: { src: 'img/f-bun-low.webp', w: 329, h: 532, cx: 182, ax: 32, sy: 107 },
     outside: { src: 'img/f-bun-outside.webp', w: 394, h: 531, cx: 204, ax: 291, sy: 232 },
-    knee: { src: 'img/f-bun-knee.webp', w: 337, h: 540, cx: 175, ax: 240, sy: 325 },
+    knee: { src: 'img/f-bun-knee.webp', w: 337, h: 540, cx: 146, ax: 240, sy: 325 },
     thigh: { src: 'img/f-bun-thigh.webp', w: 324, h: 503, cx: 186, ax: 215, sy: 299 },
     head: { src: 'img/f-bun-head.webp', w: 231, h: 536, cx: 94, ax: 98, sy: 534 },
     jumphead: { src: 'img/f-bun-jumphead.webp', w: 236, h: 504, cx: 112, ax: 80, sy: 520 },
@@ -183,11 +185,11 @@ const SETS = {
   afro: {
     stand: { src: 'img/f-afro-stand.webp', w: 153, h: 545, cx: 82 },
     ready: { src: 'img/f-afro-ready.webp', w: 288, h: 542, cx: 144 },
-    foot: { src: 'img/f-afro-foot.webp', w: 308, h: 503, cx: 167, ax: 216, sy: 180 },
+    foot: { src: 'img/f-afro-foot.webp', w: 308, h: 503, cx: 143, ax: 216, sy: 180 },
     instep: { src: 'img/f-afro-instep.webp', w: 368, h: 517, cx: 194, ax: 122, sy: 156 },
     low: { src: 'img/f-afro-low.webp', w: 329, h: 537, cx: 182, ax: 32, sy: 107 },
     outside: { src: 'img/f-afro-outside.webp', w: 392, h: 539, cx: 204, ax: 291, sy: 232 },
-    knee: { src: 'img/f-afro-knee.webp', w: 331, h: 537, cx: 171, ax: 236, sy: 325 },
+    knee: { src: 'img/f-afro-knee.webp', w: 331, h: 537, cx: 147, ax: 236, sy: 325 },
     thigh: { src: 'img/f-afro-thigh.webp', w: 323, h: 507, cx: 184, ax: 213, sy: 299 },
     head: { src: 'img/f-afro-head.webp', w: 231, h: 543, cx: 96, ax: 100, sy: 534 },
     jumphead: { src: 'img/f-afro-jumphead.webp', w: 235, h: 510, cx: 112, ax: 80, sy: 520 },
@@ -203,11 +205,11 @@ const SETS = {
   braids: {
     stand: { src: 'img/f-braids-stand.webp', w: 162, h: 546, cx: 92 },
     ready: { src: 'img/f-braids-ready.webp', w: 287, h: 535, cx: 144 },
-    foot: { src: 'img/f-braids-foot.webp', w: 310, h: 505, cx: 168, ax: 217, sy: 180 },
+    foot: { src: 'img/f-braids-foot.webp', w: 310, h: 505, cx: 147, ax: 217, sy: 180 },
     instep: { src: 'img/f-braids-instep.webp', w: 367, h: 512, cx: 196, ax: 124, sy: 156 },
     low: { src: 'img/f-braids-low.webp', w: 324, h: 535, cx: 180, ax: 30, sy: 107 },
     outside: { src: 'img/f-braids-outside.webp', w: 392, h: 544, cx: 202, ax: 289, sy: 232 },
-    knee: { src: 'img/f-braids-knee.webp', w: 339, h: 542, cx: 176, ax: 241, sy: 325 },
+    knee: { src: 'img/f-braids-knee.webp', w: 339, h: 542, cx: 152, ax: 241, sy: 325 },
     thigh: { src: 'img/f-braids-thigh.webp', w: 324, h: 510, cx: 185, ax: 214, sy: 299 },
     head: { src: 'img/f-braids-head.webp', w: 252, h: 532, cx: 113, ax: 117, sy: 534 },
     jumphead: { src: 'img/f-braids-jumphead.webp', w: 244, h: 508, cx: 121, ax: 89, sy: 520 },
@@ -227,7 +229,7 @@ export const HAIR = { m: [['fade', 'm'], ['punk', 'punk'], ['locs', 'locs']], f:
 export const charOf = (av) => { const list = HAIR[av && av.gender === 'f' ? 'f' : 'm']; return (list.find(([h]) => av && h === av.hair) || list[0])[1]; };
 export const standSrc = (ch) => SETS[ch].stand.src;
 export let POSES = SETS.m; // the set in play; setLook switches it
-const CORE = ['stand', 'foot', 'knee', 'head'];
+const CORE = ['stand', 'foot', 'knee', 'head', 'slump', 'pump'];
 // On data-saver or 2G only the four core pictures are fetched; player.js falls back to them.
 const conn = typeof navigator !== 'undefined' ? navigator.connection : null;
 const lite = !!(conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || '')));
@@ -267,7 +269,7 @@ const plain = () => lookKey === '4:gold:navy:white:gold' && !logo;
 // the ball's side of the body cover it as they should. Poses that show the back carry none.
 let logo = null, logoId = '';
 const NO_LOGO = ['neckstall'];
-export function setJerseyLogo(img, id) { logo = img || null; logoId = img ? String(id) : ''; }
+export function setJerseyLogo(img, id) { logo = img || null; logoId = img ? String(id) : ''; warm(); }
 function stamp(c, x, m, p, flipped) {
   // where the chest is: the jersey's box, and the middle of its upper part
   const w = p.w, h = p.h;
@@ -333,20 +335,42 @@ function paint(p, flipped = false) {
   return c;
 }
 // What to draw for a pose: the recoloured picture once it can be made, the drawn one until then.
-function artOf(p, flipped = false) {
-  if (plain()) return p.img;
-  // a mirrored copy is kept only when there is a logo to keep readable
-  const f = flipped && !!logo, key = `${lookKey}:${logoId}`, slot = f ? 'artF' : 'art', kslot = f ? 'artKeyF' : 'artKey';
-  if (p[kslot] === key) return p[slot];
+const maskOf = (p) => {
   if (!p.mask) {
     p.mask = new Image();
     p.mask.decoding = 'async';
     p.mask.src = p.src.replace('img/', 'img/mask/').replace('.webp', '.png');
   }
-  if (!(p.mask.complete && p.mask.naturalWidth > 0)) return p.img;
+  return p.mask.complete && p.mask.naturalWidth > 0;
+};
+const artKeyNow = () => `${lookKey}:${logoId}`;
+function artOf(p, flipped = false) {
+  if (plain()) return p.img;
+  // a mirrored copy is kept only when there is a logo to keep readable
+  const f = flipped && !!logo, key = artKeyNow(), slot = f ? 'artF' : 'art', kslot = f ? 'artKeyF' : 'artKey';
+  if (p[kslot] === key) return p[slot];
+  if (!maskOf(p)) {
+    if (!p[slot] && !p.art) globalThis.__ddRaw = (globalThis.__ddRaw || 0) + 1; // counted so a test can prove it never happens
+    return p[slot] || p.art || p.img; // the last painted look rather than the drawn colours
+  }
   try { p[slot] = paint(p, f); } catch { p[slot] = p.img; }
   p[kslot] = key;
   return p[slot];
+}
+// A pose can be shown in the player's own colours: its picture is in, and its mask too when the look isn't the drawn one.
+const usable = (p) => ready(p) && (plain() || p.artKey === artKeyNow() || maskOf(p) || (p.mask.complete && !p.mask.naturalWidth)); // a mask that failed to load: the drawn colours are better than no player
+// Get every picture of the chosen player painted ahead of its first use, one per idle moment, so no pose ever
+// shows the drawn gold kit (the end-of-round pictures used to, the first time the ball dropped).
+let warming = 0;
+function warm() {
+  clearTimeout(warming);
+  if (plain()) return;
+  const todo = Object.values(POSES).filter((p) => p.img && (p.artKey !== artKeyNow() || (logo && p.artKeyF !== artKeyNow())));
+  if (!todo.length) return;
+  for (const p of todo) maskOf(p);
+  const p = todo.find((q) => ready(q) && maskOf(q));
+  if (p) { artOf(p); if (logo) artOf(p, true); }
+  warming = setTimeout(warm, p ? 30 : 250);
 }
 // preview: the builder is only trying a look on, so fetch the one picture it shows and not the whole set
 export function setLook(av, preview = false) {
@@ -356,21 +380,22 @@ export function setLook(av, preview = false) {
   lookKey = `${tone}:${look.top}:${look.bottom}:${look.socks}:${look.boots}`;
   POSES = SETS[charOf(av)] || SETS.m;
   fetchSet(POSES, preview ? ['ready'] : null);
+  if (!preview) warm();
 }
 // For the builder's preview: one pose, standing height `u` px, feet at (x, y).
 export function drawPose(ctx, key, x, y, u) {
   const p = POSES[key];
-  if (!ready(p)) return false;
+  if (!usable(p)) return false; // not yet in the player's colours: the caller tries again
   const k = u / STAND_H;
   ctx.drawImage(artOf(p), x - p.cx * k, y - p.h * k, p.w * k, p.h * k);
-  return !plain() && p.artKey !== `${lookKey}:${logoId}` ? false : true;
+  return !plain() && p.artKey !== artKeyNow() ? false : true;
 }
-export const poseReady = (key) => ready(POSES[key]);
+export const poseReady = (key) => usable(POSES[key]);
 
 const poseFor = (key) => {
   let p = POSES[key] || POSES.stand;
-  if (!ready(p)) p = POSES.stand;
-  return ready(p) ? p : null;
+  if (!usable(p)) p = usable(POSES.ready) ? POSES.ready : POSES.stand;
+  return usable(p) ? p : null; // nothing for a moment rather than the wrong colours
 };
 // The pose as a flat black shape, made once, for casting shadows.
 function shapeOf(p) {
