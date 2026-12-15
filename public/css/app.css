@@ -287,3 +287,12 @@ body {
 .shots img { display: block; width: 100%; height: auto; aspect-ratio: 1; background: var(--navy-3); }
 .shots b { position: absolute; left: 8px; top: 8px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: var(--gold-ink); font-size: 14px; font-weight: 800; }
 .shots figcaption { padding: 8px 10px 10px; font-size: 13px; line-height: 1.4; color: var(--ink); font-weight: 600; }
+.avname { width: 100%; min-height: 52px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--navy-2); color: var(--ink); font: inherit; font-size: 17px; font-weight: 700; padding: 0 16px; }
+.avname:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; background: var(--navy-2); }
+.seg button { min-height: 44px; background: none; border: 0; color: var(--muted); font: inherit; font-weight: 700; font-size: 14px; padding: 0 6px; }
+.seg button[aria-checked="true"], .seg button[aria-selected="true"] { background: var(--gold); color: var(--gold-ink); }
+#avatar .hint { margin: 0; font-size: 13px; text-align: left; }
+#avatar .chars { grid-template-columns: repeat(4, 1fr); }
+#avatar > * { flex: none; }
+#avatar .seg button { white-space: nowrap; }

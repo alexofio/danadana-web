@@ -220,13 +220,19 @@
       <button id="avBack" class="link" data-t="back"></button>
       <span class="proto" data-t="av_h"></span>
     </header>
+    <h2 class="label" data-t="av_name"></h2>
+    <input id="inAvName" class="avname" autocomplete="nickname" maxlength="16" data-ph="fb_name_p">
     <canvas id="avView" class="avview" width="300" height="360"></canvas>
-    <h2 class="label" data-t="av_who"></h2>
-    <div class="chars" id="avChars" role="radiogroup"></div>
+    <h2 class="label" data-t="av_gender"></h2>
+    <div class="seg" id="avGender" role="radiogroup"><button type="button" role="radio" data-g="m" data-t="av_male"></button><button type="button" role="radio" data-g="f" data-t="av_female"></button></div>
     <h2 class="label" data-t="av_tone"></h2>
     <div class="swatches" id="avTones" role="radiogroup"></div>
-    <h2 class="label" data-t="av_top"></h2>
+    <h2 class="label" data-t="av_kit"></h2>
+    <div class="seg" id="avParts" role="tablist"><button type="button" role="tab" data-part="top" data-t="av_p_top"></button><button type="button" role="tab" data-part="bottom" data-t="av_p_bottom"></button><button type="button" role="tab" data-part="socks" data-t="av_p_socks"></button><button type="button" role="tab" data-part="boots" data-t="av_p_boots"></button></div>
     <div class="swatches" id="avTops" role="radiogroup"></div>
+    <h2 class="label" data-t="av_hair"></h2>
+    <div class="chars" id="avChars" role="radiogroup"></div>
+    <p class="hint" id="avHairNote" hidden data-t="av_hair_soon"></p>
     <button id="avSave" class="btn primary" data-t="av_save"></button>
     <p class="err" id="errAv" role="alert"></p>
   </section>

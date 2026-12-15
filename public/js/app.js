@@ -1,5 +1,5 @@
 import { Game } from './game.js';
-import { mountScene, unmountScene, motionWanted, setMotion, setLook, drawPose, TONES, TOP_SWATCH, CHARACTERS, charOf, standSrc } from './scenes.js';
+import { mountScene, unmountScene, motionWanted, setMotion, setLook, drawPose, TONES, KIT, PARTS, HAIR, charOf, standSrc } from './scenes.js';
 import * as snd from './audio.js';
 import { STRINGS, getLang, setLang } from './i18n.js';
 import { api, token, setToken } from './api.js';
@@ -140,7 +140,7 @@ function start(opts = {}) {
   if (isLocal) { window.__game = game; window.__snd = snd; }
 }
 
-// ---------- your player: skin tone and jersey colour ----------
+// ---------- your player: name, gender, skin tone, kit colours, hairstyle ----------
 // Kept on the phone (dd_avatar) so it works without signing in; a signed-in player's choice is also saved to the account.
 function savedAvatar() {
   try { const a = JSON.parse(localStorage.getItem('dd_avatar') || 'null'); if (a && typeof a === 'object') return a; } catch {}
@@ -177,29 +177,57 @@ function swatches(box, items, current, pick, label) {
     box.append(b);
   }
 }
-const CHAR_AV = { m: { gender: 'm', hair: 'fade' }, bun: { gender: 'f', hair: 'cornrows' }, afro: { gender: 'f', hair: 'afro' }, braids: { gender: 'f', hair: 'braids' } };
+const AV_KEYS = ['topColour', 'bottomColour', 'sockColour', 'bootColour'];
+let avPart = 'top'; // which piece of kit the colour row is showing
 function showAvatar() {
-  const box = $('#avChars'), cur = charOf(avDraft);
+  const g = avDraft.gender === 'f' ? 'f' : 'm';
+  for (const b of $('#avGender').children) b.setAttribute('aria-checked', String(b.dataset.g === g));
+  swatches($('#avTones'), Object.entries(TONES), avDraft.tone, (k) => { avDraft.tone = Number(k); setLook(avDraft); showAvatar(); }, (k) => t('av_tone_n').replace('{n}', k));
+  for (const b of $('#avParts').children) b.setAttribute('aria-selected', String(b.dataset.part === avPart));
+  const P = PARTS[avPart];
+  swatches($('#avTops'), Object.entries(KIT), avDraft[P.field] || P.drawn, (k) => { avDraft[P.field] = k; setLook(avDraft); showAvatar(); }, (k) => `${t(`av_p_${avPart}`)}: ${k}`);
+  const box = $('#avChars'), styles = HAIR[g];
+  if (!styles.some(([h]) => h === avDraft.hair)) avDraft.hair = styles[0][0];
   box.innerHTML = '';
-  for (const ch of CHARACTERS) {
+  for (const [hair, set] of styles) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'char';
-    b.style.backgroundImage = `url(${standSrc(ch)})`;
+    b.style.backgroundImage = `url(${standSrc(set)})`;
     b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', String(ch === cur));
-    b.setAttribute('aria-label', t(`av_char_${ch}`));
-    b.addEventListener('click', () => { Object.assign(avDraft, CHAR_AV[ch]); setLook(avDraft); showAvatar(); });
+    b.setAttribute('aria-checked', String(hair === avDraft.hair));
+    b.setAttribute('aria-label', t(`av_hair_${hair}`));
+    b.addEventListener('click', () => { avDraft.hair = hair; setLook(avDraft); showAvatar(); });
     box.append(b);
   }
-  swatches($('#avTones'), Object.entries(TONES), avDraft.tone, (k) => { avDraft.tone = Number(k); setLook(avDraft); showAvatar(); }, (k) => t('av_tone_n').replace('{n}', k));
-  swatches($('#avTops'), Object.entries(TOP_SWATCH), avDraft.topColour, (k) => { avDraft.topColour = k; setLook(avDraft); showAvatar(); }, (k) => k);
+  $('#avHairNote').hidden = styles.length > 1;
   previewAvatar();
 }
-$('#btnAvatar').addEventListener('click', () => { avDraft = { ...avatar }; $('#errAv').textContent = ''; show('avatar'); showAvatar(); });
+for (const b of $('#avGender').children) b.addEventListener('click', () => { avDraft.gender = b.dataset.g; avDraft.hair = HAIR[b.dataset.g][0][0]; setLook(avDraft); showAvatar(); });
+for (const b of $('#avParts').children) b.addEventListener('click', () => { avPart = b.dataset.part; showAvatar(); });
+$('#btnAvatar').addEventListener('click', () => {
+  avDraft = { ...avatar };
+  avPart = 'top';
+  $('#errAv').textContent = '';
+  $('#inAvName').value = player ? player.displayName || '' : myName();
+  show('avatar');
+  setLook(avDraft);
+  showAvatar();
+});
 $('#avBack').addEventListener('click', () => { clearInterval(avTimer); setLook(avatar); show('menu'); drawMenu(); });
-$('#avSave').addEventListener('click', () => {
-  avatar = { gender: avDraft.gender === 'f' ? 'f' : 'm', hair: avDraft.hair || 'fade', tone: avDraft.tone, topColour: avDraft.topColour };
+$('#avSave').addEventListener('click', async () => {
+  // the name first: if it is refused the player stays here to fix it (it is the same name the boards show)
+  $('#errAv').textContent = '';
+  const name = $('#inAvName').value.trim(), had = player ? player.displayName || '' : myName();
+  if (name && name !== had) {
+    $('#avSave').disabled = true;
+    try {
+      if (player) player = (await api('/me', { method: 'POST', body: { displayName: name } })).player;
+      else { const d = await api('/free/name', { method: 'POST', auth: false, body: { device: device(), name } }); chMe.name = d.name; showFree(d.board); }
+    } catch (e) { $('#errAv').textContent = errText(e); return; } finally { $('#avSave').disabled = false; }
+  }
+  avatar = { gender: avDraft.gender === 'f' ? 'f' : 'm', hair: avDraft.hair || 'fade', tone: avDraft.tone };
+  for (const k of AV_KEYS) if (avDraft[k]) avatar[k] = avDraft[k];
   try { localStorage.setItem('dd_avatar', JSON.stringify(avatar)); } catch {}
   setLook(avatar);
   clearInterval(avTimer);

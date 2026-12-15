@@ -181,7 +181,9 @@ const SETS = {
   },
 };
 export const CHARACTERS = ['m', 'bun', 'afro', 'braids'];
-export const charOf = (av) => (av && av.gender === 'f' ? ({ cornrows: 'bun', afro: 'afro', braids: 'braids' }[av.hair] || 'bun') : 'm');
+// hairstyles on offer for each gender: the avatar's hair value and the picture set that draws it
+export const HAIR = { m: [['fade', 'm']], f: [['cornrows', 'bun'], ['afro', 'afro'], ['braids', 'braids']] };
+export const charOf = (av) => { const list = HAIR[av && av.gender === 'f' ? 'f' : 'm']; return (list.find(([h]) => av && h === av.hair) || list[0])[1]; };
 export const standSrc = (ch) => SETS[ch].stand.src;
 export let POSES = SETS.m; // the set in play; setLook switches it
 const CORE = ['stand', 'foot', 'knee', 'head'];
@@ -200,17 +202,25 @@ function fetchSet(set) {
 // Nothing is fetched until app.js calls setLook with the player's saved choice, so a phone only downloads its own character.
 const ready = (p) => !!p && !!p.img && p.img.complete && p.img.naturalWidth > 0;
 
-// ----- the player's look: skin tone and jersey colour -----
-// The pictures are drawn once, in tone 4 with the gold jersey. Any other choice is made on the phone by recolouring
-// them: a small mask per picture (img/mask/, 0 nothing, 128 skin, 255 jersey) says which pixels to change, and the
-// shading of the drawing is kept. Masks are only fetched when a player picks something other than the default.
+// ----- the player's look: skin tone, and the colours of jersey, shorts, socks and boots -----
+// The pictures are drawn once, in tone 4 with a gold jersey, navy shorts, white socks and gold boots. Any other choice
+// is made on the phone by recolouring them: a small mask per picture (img/mask/: 0 nothing, 40 boots, 70 shorts,
+// 128 skin, 170 socks, 255 jersey) says which pixels to change, and the shading of the drawing is kept. Masks are
+// only fetched when a player picks something other than the default.
 export const TONES = { 1: [214, 160, 118], 2: [186, 128, 88], 3: [154, 98, 64], 4: [121, 68, 46], 5: [96, 54, 38], 6: [72, 41, 31] };
-export const TOPS = { gold: null, navy: [31, 52, 110], red: [206, 42, 48], green: [26, 150, 84], white: [240, 240, 236], sky: [96, 178, 232], orange: [240, 122, 26], black: [38, 38, 44] };
-export const TOP_SWATCH = { ...TOPS, gold: [253, 188, 2] };
-const JERSEY_LUM = 0.299 * 235 + 0.587 * 195 + 0.114 * 10; // brightness of the gold jersey as drawn
-let look = { tone: 4, top: 'gold' };
-let lookKey = '4:gold';
-const plain = () => look.tone === 4 && look.top === 'gold';
+export const KIT = { gold: [253, 188, 2], navy: [31, 52, 110], red: [206, 42, 48], green: [26, 150, 84], white: [240, 240, 236], sky: [96, 178, 232], orange: [240, 122, 26], black: [38, 38, 44] };
+export const TOP_SWATCH = KIT;
+// the kit parts a player can colour: the avatar field, the colour as drawn, and how bright that colour is in the art
+export const PARTS = {
+  top: { field: 'topColour', drawn: 'gold', lum: 0.299 * 235 + 0.587 * 195 + 0.114 * 10, lo: 0.35, hi: 1.12 },
+  bottom: { field: 'bottomColour', drawn: 'navy', lum: 48, lo: 0.45, hi: 1.08 },
+  socks: { field: 'sockColour', drawn: 'white', lum: 232, lo: 0.4, hi: 1.06 },
+  boots: { field: 'bootColour', drawn: 'gold', lum: 0.299 * 235 + 0.587 * 195 + 0.114 * 10, lo: 0.35, hi: 1.12 },
+};
+const partOf = (m) => (m > 210 ? 'top' : m > 150 ? 'socks' : m > 99 ? 'skin' : m > 55 ? 'bottom' : m > 20 ? 'boots' : null);
+let look = { tone: 4, top: 'gold', bottom: 'navy', socks: 'white', boots: 'gold' };
+let lookKey = '4:gold:navy:white:gold';
+const plain = () => lookKey === '4:gold:navy:white:gold';
 
 function paint(p) {
   // one picture, recoloured for the current look
@@ -223,21 +233,25 @@ function paint(p) {
   x.clearRect(0, 0, p.w, p.h);
   x.drawImage(p.img, 0, 0, p.w, p.h);
   const im = x.getImageData(0, 0, p.w, p.h), d = im.data;
-  const t = TONES[look.tone], b = TONES[4], top = TOPS[look.top];
+  const t = TONES[look.tone], b = TONES[4];
   const kr = t[0] / b[0], kg = t[1] / b[1], kb = t[2] / b[2];
   for (let i = 0; i < d.length; i += 4) {
-    const part = m[i];
-    if (part > 200) {
-      if (!top) continue;
-      const sh = Math.max(0.35, Math.min(1.12, (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / JERSEY_LUM));
-      d[i] = Math.min(255, top[0] * sh);
-      d[i + 1] = Math.min(255, top[1] * sh);
-      d[i + 2] = Math.min(255, top[2] * sh);
-    } else if (part > 90 && look.tone !== 4) {
+    if (m[i] < 21) continue;
+    const part = partOf(m[i]);
+    if (part === 'skin') {
+      if (look.tone === 4) continue;
       d[i] = Math.min(255, d[i] * kr);
       d[i + 1] = Math.min(255, d[i + 1] * kg);
       d[i + 2] = Math.min(255, d[i + 2] * kb);
+      continue;
     }
+    const P = PARTS[part];
+    if (look[part] === P.drawn) continue;
+    const col = KIT[look[part]];
+    const sh = Math.max(P.lo, Math.min(P.hi, (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / P.lum));
+    d[i] = Math.min(255, col[0] * sh);
+    d[i + 1] = Math.min(255, col[1] * sh);
+    d[i + 2] = Math.min(255, col[2] * sh);
   }
   x.putImageData(im, 0, 0);
   return c;
@@ -258,9 +272,9 @@ function artOf(p) {
 }
 export function setLook(av) {
   const tone = TONES[av && av.tone] ? Number(av.tone) : 4;
-  const top = av && Object.prototype.hasOwnProperty.call(TOPS, av.topColour) ? av.topColour : 'gold';
-  look = { tone, top };
-  lookKey = `${tone}:${top}`;
+  look = { tone };
+  for (const [part, P] of Object.entries(PARTS)) look[part] = av && Object.prototype.hasOwnProperty.call(KIT, av[P.field]) ? av[P.field] : P.drawn;
+  lookKey = `${tone}:${look.top}:${look.bottom}:${look.socks}:${look.boots}`;
   POSES = SETS[charOf(av)] || SETS.m;
   fetchSet(POSES);
 }
