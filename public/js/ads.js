@@ -10,7 +10,7 @@ const PIC = 752 / 1344; // the scene pictures' shape (width / height)
 let live = null; // what the portal says is live
 let device = () => '';
 let queue = new Set(); // adverts shown since the last report
-let bannerAd = null, bannerAt = 0;
+let bannerAd = null;
 let interTimer = 0;
 const pick = (list) => (list && list.length ? list[Math.floor(Math.random() * list.length)] : null);
 const count = (ad) => { if (ad) queue.add(ad.id); };
@@ -37,19 +37,34 @@ function bannerWanted() {
   if (on.id === 'game') return $('#result').classList.contains('on'); // never while the ball is in play
   return !['account', 'wallet', 'avatar'].includes(on.id); // forms and payments stay clear
 }
+// The banner is not always on: it slides up from the bottom, stays a while, eases back down out of sight, rests,
+// and comes back with the next advert.
+const BANNER_ON = 12000, BANNER_OFF = 9000;
+let bannerUp = false, bannerFlip = 0; // is it up, and when it next changes
 function drawBanner(force) {
-  const box = $('#adBanner'), want = bannerWanted();
+  const box = $('#adBanner'), want = bannerWanted(), now = Date.now();
   $('#app').classList.toggle('has-ad', want);
-  box.hidden = !want;
-  if (!want) return;
-  if (!bannerAd || force || Date.now() - bannerAt > 30000) {
+  if (!want) {
+    if (!box.hidden) { box.hidden = true; box.classList.add('out'); }
+    bannerUp = false; bannerFlip = 0;
+    return;
+  }
+  if (bannerFlip && !force && now < bannerFlip) return;
+  if (bannerUp && !force) { // time to go: ease down and out
+    box.classList.add('out');
+    bannerUp = false; bannerFlip = now + BANNER_OFF;
+    return;
+  }
+  if (!bannerUp) { // (back) in, with the next advert
     const others = live.banner.filter((a) => !bannerAd || a.id !== bannerAd.id);
     bannerAd = pick(others.length ? others : live.banner);
-    bannerAt = Date.now();
     box.querySelector('img').src = bannerAd.src;
     box.classList.toggle('link', !!bannerAd.link);
     count(bannerAd);
+    box.hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (bannerUp) box.classList.remove('out'); })); // a frame below the edge first, so it slides
   }
+  bannerUp = true; bannerFlip = now + BANNER_ON;
 }
 
 // ----- the boards in the scene -----
@@ -203,7 +218,8 @@ export async function initAds(getDevice, hooks = {}) {
   $('#adClose').addEventListener('click', () => { const v = $('#adInter video'); v.pause(); v.removeAttribute('src'); v.load(); $('#adInter').hidden = true; clearTimeout(interTimer); drawBanner(true); });
   // the banner follows the screens: watch which one is on, and the result card
   new MutationObserver(() => drawBanner(false)).observe($('#app'), { attributes: true, attributeFilter: ['class'], subtree: true });
-  setInterval(() => { drawBanner(false); flush(); }, 5000);
+  setInterval(() => drawBanner(false), 1000);
+  setInterval(flush, 5000);
   addEventListener('pagehide', flush);
   addEventListener('resize', () => layBoards(false));
   wearLogo();
