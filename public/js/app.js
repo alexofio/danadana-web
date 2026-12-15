@@ -653,7 +653,7 @@ async function follow(id, amount) {
     if (st === 'paid') { await refreshWallet(); waiting(''); $('#errWallet').textContent = ''; $('#walWait').hidden = false; $('#walWaitText').textContent = t('wal_paid'); return; }
     if (st === 'failed' || st === 'expired') { await refreshWallet(); waiting(''); $('#errWallet').textContent = t('wal_failed'); return; }
     if (Date.now() - started > 150000) { await refreshWallet().catch(() => {}); waiting(''); $('#errWallet').textContent = t('wal_slow'); return; }
-    waiting(`${t('wal_wait')} TZS ${num(amount)}.`);
+    waiting(`${t('wal_wait')} TZS ${num(amount)} ${t('wal_from')}.`);
     poll = setTimeout(tick, 4000);
   };
   tick();
@@ -674,7 +674,7 @@ $('#packs').addEventListener('click', async (ev) => {
   if (!b || b.disabled) return;
   $('#errWallet').textContent = '';
   const packs = Number(b.dataset.packs);
-  waiting(`${t('wal_wait')} TZS ${num(wal.pack.priceTzs * packs)}.`);
+  waiting(`${t('wal_wait')} TZS ${num(wal.pack.priceTzs * packs)} ${t('wal_from')}.`);
   try {
     const r = await api('/purchases', { method: 'POST', body: { campaign: campaign.code, packs } });
     follow(r.purchase.id, r.purchase.amountTzs);
