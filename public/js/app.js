@@ -25,22 +25,11 @@ function applyLang() {
 }
 
 function showMotion() {
-  const on = motionWanted();
-  const b = $('#btnMotion');
-  b.setAttribute('aria-pressed', String(on));
-  b.innerHTML = '';
-  b.append(`${t('motion')}: `);
-  const s = document.createElement('b');
-  s.textContent = t(on ? 'on' : 'off');
-  b.append(s);
-  const so = snd.soundWanted();
-  const sb = $('#btnSound');
-  sb.setAttribute('aria-pressed', String(so));
-  sb.innerHTML = '';
-  sb.append(`${t('sound')}: `);
-  const s2 = document.createElement('b');
-  s2.textContent = t(so ? 'on' : 'off');
-  sb.append(s2);
+  for (const [id, on] of [['#btnMotion', motionWanted()], ['#btnSound', snd.soundWanted()]]) {
+    const b = $(id);
+    b.setAttribute('aria-checked', String(on));
+    b.querySelector('small').textContent = t(on ? 'on' : 'off');
+  }
 }
 
 function bestKey(e) {
@@ -142,6 +131,8 @@ function start(opts = {}) {
         if (playEnv === 'mtaani') postFree(r);
       }
       lastScore = r.score;
+      try { localStorage.setItem('dd_played', '1'); } catch {}
+      $('#homeHow').hidden = true; // the steps stay under Menu → How to play
       $('#result').classList.add('on');
       if (isLocal) window.__lastRound = r; // read by the automated checks
     },
@@ -206,14 +197,16 @@ function showAvatar() {
   previewAvatar();
 }
 $('#btnAvatar').addEventListener('click', () => { avDraft = { ...avatar }; $('#errAv').textContent = ''; show('avatar'); showAvatar(); });
-$('#avBack').addEventListener('click', () => { clearInterval(avTimer); setLook(avatar); show('home'); });
+$('#avBack').addEventListener('click', () => { clearInterval(avTimer); setLook(avatar); show('menu'); drawMenu(); });
 $('#avSave').addEventListener('click', () => {
   avatar = { gender: avDraft.gender === 'f' ? 'f' : 'm', hair: avDraft.hair || 'fade', tone: avDraft.tone, topColour: avDraft.topColour };
   try { localStorage.setItem('dd_avatar', JSON.stringify(avatar)); } catch {}
   setLook(avatar);
   clearInterval(avTimer);
   if (token()) api('/me', { method: 'POST', body: { avatar } }).catch(() => {}); // best effort: the phone's copy is what the game uses
-  show('home');
+  show('menu');
+  drawMenu();
+  drawChip();
 });
 
 // ---------- free play: the open score board, and sharing ----------
@@ -260,6 +253,7 @@ function showFree(b) {
   if (b) freeBoard = b;
   if (!freeBoard) return;
   $('#fbCount').textContent = t('fb_count').replace('{n}', freeBoard.players);
+  drawChip();
   fillRank($('#fbList'), freeBoard);
 }
 async function loadFree() {
@@ -481,8 +475,8 @@ const errText = (e) => t(`err_${e.code}`) === `err_${e.code}` ? t('err_server') 
 
 function showAccount() {
   $('#testBanner').hidden = !(campaign && campaign.test);
-  $('#who').hidden = !player;
-  if (player) $('#whoName').textContent = `${t('hello')}, ${player.displayName || player.phone}`;
+  drawChip();
+  drawMenu();
   // Sign-up opens only when a campaign is open to this site; until then the site is practice only.
   $('#btnSignin').hidden = !!player || !campaign;
   $('#soonNote').hidden = !!campaign;
@@ -567,6 +561,8 @@ const PACKS = [1, 3, 5, 10];
 async function refreshWallet() {
   wal = (await api(`/wallet?campaign=${encodeURIComponent(campaign.code)}`)).wallet;
   $('#walBal').textContent = num(wal.balance);
+  drawChip();
+  drawMenu();
   drawWallet();
   return wal;
 }
@@ -644,7 +640,7 @@ $('#btnWallet').addEventListener('click', async () => {
   const open = wal && wal.purchases.find((u) => u.status === 'pending');
   if (open) follow(open.id, open.amountTzs);
 });
-$('#walBack').addEventListener('click', () => { clearTimeout(poll); show('home'); showAccount(); });
+$('#walBack').addEventListener('click', () => { clearTimeout(poll); show(navBack); navBack = 'home'; showAccount(); });
 $('#packs').addEventListener('click', async (ev) => {
   const b = ev.target.closest('.pack');
   if (!b || b.disabled) return;
@@ -661,6 +657,111 @@ $('#packs').addEventListener('click', async (ev) => {
   }
 });
 document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', drawWallet));
+
+// ---------- menu: the player's picture, top left, opens the account page ----------
+// Profile, player, wallet, how to play, sound and scene switches, language, help, terms and sign-out live here.
+let navBack = 'home'; // where the wallet's back button returns to
+const faceTimers = new WeakMap();
+function paintFace(c) {
+  // head and shoulders of the chosen player; the picture may still be arriving, so try until it is drawn
+  clearInterval(faceTimers.get(c));
+  let tries = 0;
+  const go = () => {
+    const x = c.getContext('2d');
+    x.clearRect(0, 0, c.width, c.height);
+    if (drawPose(x, 'stand', c.width / 2, c.height * 2.62, c.height * 2.5) || ++tries > 40) clearInterval(faceTimers.get(c));
+  };
+  faceTimers.set(c, setInterval(go, 150));
+  go();
+}
+const myName = () => (player ? player.displayName || player.phone : chMe.name || (freeBoard && freeBoard.me.name) || '');
+function drawChip() {
+  $('#chipName').textContent = myName() || t('menu');
+  const tok = player && campaign && wal ? wal.balance : null;
+  $('#chipTok').hidden = tok === null;
+  $('#chipTok').textContent = tok === null ? '' : num(tok);
+  paintFace($('#chipAv'));
+}
+function drawMenu() {
+  $('#mnName').textContent = myName() || t('guest');
+  $('#mnSub').textContent = player ? player.phone || '' : t('mn_guest_sub');
+  $('#mnWalletT').textContent = player && wal ? `${t('mn_wallet')} · ${num(wal.balance)}` : t('mn_wallet');
+  $('#mnWallet').disabled = !campaign;
+  $('#mnSignin').hidden = !!player || !campaign;
+  $('#btnLogout').hidden = !player;
+  showMotion();
+  if ($('#menu').classList.contains('on')) paintFace($('#mnAv'));
+}
+$('#btnMenu').addEventListener('click', async () => {
+  show('menu');
+  drawMenu();
+  if (!player && !chMe.name) { const m = await chGet('/mine').catch(() => null); if (m) { chMe = { name: m.name, wins: m.wins }; drawMenu(); drawChip(); } }
+});
+$('#mnBack').addEventListener('click', () => { show('home'); drawChip(); showFree(); });
+$('#mnWallet').addEventListener('click', () => { if (!player) { $('#btnSignin').click(); return; } navBack = 'menu'; $('#btnWallet').click(); });
+$('#mnSignin').addEventListener('click', () => $('#btnSignin').click());
+$('#btnLogout').addEventListener('click', () => { show('home'); });
+document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { drawChip(); drawMenu(); }));
+
+// My profile: the name others see, and this player's numbers.
+function pfRow(label, value) {
+  const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span');
+  a.textContent = label; b.textContent = value; li.append(a, b);
+  return li;
+}
+function drawProfile() {
+  const ul = $('#pfRows');
+  ul.innerHTML = '';
+  if (player && player.phone) ul.append(pfRow(t('pf_phone'), player.phone));
+  if (player && wal) ul.append(pfRow(t('pf_tokens'), num(wal.balance)));
+  ul.append(pfRow(t('pf_best'), num(getBest('mtaani'))));
+  ul.append(pfRow(t('pf_place'), freeBoard && freeBoard.me.place ? `#${freeBoard.me.place}` : '-'));
+  ul.append(pfRow(t('pf_wins'), num(chMe.wins)));
+}
+$('#mnProfile').addEventListener('click', async () => {
+  show('profile');
+  $('#errPf').textContent = '';
+  $('#pfOk').textContent = '';
+  $('#inPfName').value = player ? player.displayName || '' : myName();
+  drawProfile();
+  const m = await chGet('/mine').catch(() => null);
+  if (m) { chMe = { name: m.name, wins: m.wins }; if (!player && !$('#inPfName').value) $('#inPfName').value = m.name || ''; drawProfile(); }
+});
+$('#pfForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  $('#errPf').textContent = '';
+  $('#pfOk').textContent = '';
+  const name = $('#inPfName').value;
+  try {
+    if (player) player = (await api('/me', { method: 'POST', body: { displayName: name } })).player;
+    else { const d = await api('/free/name', { method: 'POST', auth: false, body: { device: device(), name } }); chMe.name = d.name; showFree(d.board); }
+    $('#inPfName').value = myName();
+    $('#pfOk').textContent = t('pf_saved');
+    drawChip();
+  } catch (e) { $('#errPf').textContent = errText(e); }
+});
+$('#pfBack').addEventListener('click', () => { show('menu'); drawMenu(); });
+
+// How to play, help, terms and privacy, play responsibly: short pages of text.
+const INFO = {
+  how: { h: 'how', list: ['how1', 'how2', 'how3', 'how4', 'how5', 'how6'] },
+  help: { h: 'mn_help', qa: [1, 2, 3, 4, 5] },
+  terms: { h: 'mn_terms', p: ['terms_p1', 'terms_p2', 'terms_p3'] },
+  play: { h: 'play', p: ['play_p1', 'play_p2', 'play_p3'] },
+};
+function openInfo(key) {
+  const d = INFO[key], box = $('#infBody');
+  $('#infH').textContent = t(d.h);
+  box.innerHTML = '';
+  const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+  if (d.list) { const ol = document.createElement('ol'); d.list.forEach((k) => ol.append(el('li', t(k)))); box.append(ol); }
+  if (d.qa) d.qa.forEach((n) => box.append(el('h3', t(`help_q${n}`)), el('p', t(`help_a${n}`))));
+  if (d.p) d.p.forEach((k) => box.append(el('p', t(k))));
+  show('info');
+}
+document.querySelectorAll('[data-info]').forEach((b) => b.addEventListener('click', () => openInfo(b.dataset.info)));
+$('#infBack').addEventListener('click', () => { show('menu'); drawMenu(); });
+$('#btnWallet').addEventListener('click', (ev) => { if (ev.isTrusted) navBack = 'home'; });
 
 // ---------- challenges between friends (free: no sign-in, no tokens) ----------
 // Up to five phones get the same ball. Live: all start together and the last one juggling wins. Own time: each plays
@@ -954,6 +1055,9 @@ $('#btnRoom').addEventListener('click', () => { leaveGame(); if (room) enterRoom
   const code = (new URLSearchParams(location.search).get('ch') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length === 6) openRoom(code);
 })();
+
+try { if (localStorage.getItem('dd_played')) $('#homeHow').hidden = true; } catch {}
+drawChip();
 
 // danadana.co.tz/?snd=1 shows what the sound system is doing, for checking a phone that stays silent.
 if (new URLSearchParams(location.search).has('snd')) {

@@ -19,7 +19,7 @@
 
   <section id="home" class="screen on">
     <header class="top">
-      <span class="proto" data-t="proto"></span>
+      <button id="btnMenu" class="pchip" aria-haspopup="true"><canvas id="chipAv" class="av" width="72" height="72"></canvas><span id="chipName"></span><b id="chipTok" class="tok" hidden></b></button>
       <div class="lang" role="group" aria-label="Lugha / Language">
         <button data-lang="sw" aria-pressed="true">SW</button>
         <button data-lang="en" aria-pressed="false">EN</button>
@@ -48,10 +48,6 @@
       </button>
     </div>
 
-    <div id="who" class="who" hidden>
-      <span id="whoName"></span>
-      <button id="btnLogout" class="link" data-t="logout"></button>
-    </div>
     <button id="btnWallet" class="wallet" hidden>
       <span><small data-t="tokens"></small><b id="walBal">0</b></span>
       <span class="buy" data-t="buy_tokens"></span>
@@ -59,7 +55,6 @@
     <button id="btnSignin" class="btn ghost" hidden data-t="signin"></button>
     <p id="soonNote" class="best" hidden data-t="soon_note"></p>
     <p id="best" class="best"></p>
-    <button id="btnAvatar" class="link" data-t="av_btn"></button>
     <button id="btnPractice" class="btn primary" data-t="practice"></button>
     <button id="btnRanked" class="btn ghost" disabled>
       <span id="rankedLabel"></span><small id="rankedSub"></small>
@@ -75,9 +70,7 @@
     </section>
     <button id="btnShare" class="btn ghost" data-t="share"></button>
 
-    <div class="toggles"><button id="btnMotion" class="link motion" aria-pressed="false"></button><button id="btnSound" class="link motion" aria-pressed="true"></button></div>
-
-    <details class="how" open>
+    <details class="how" id="homeHow" open>
       <summary data-t="how"></summary>
       <ol>
         <li data-t="how1"></li>
@@ -87,8 +80,61 @@
     </details>
 
     <footer class="foot">
-      <span data-t="terms"></span> · <span data-t="privacy"></span> · <span data-t="play"></span> · <b>18+</b>
+      <span data-t="play"></span> · <b>18+</b>
     </footer>
+  </section>
+
+  <section id="menu" class="screen">
+    <header class="top">
+      <button id="mnBack" class="link" data-t="back"></button>
+      <span class="proto" data-t="mn_h"></span>
+    </header>
+    <div class="mhead">
+      <canvas id="mnAv" class="av big" width="128" height="128"></canvas>
+      <div><b id="mnName"></b><small id="mnSub"></small></div>
+    </div>
+    <div class="mgrid">
+      <button id="mnProfile" class="mtile"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span data-t="mn_profile"></span></button>
+      <button id="btnAvatar" class="mtile"><svg class="ic" viewBox="0 0 24 24"><path d="M8 3l4 2 4-2 5 4-3 3-2-1v12H8V9L6 10 3 7z"/></svg><span data-t="mn_player"></span></button>
+      <button id="mnWallet" class="mtile"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2"/></svg><span id="mnWalletT"></span></button>
+    </div>
+    <h2 class="msec" data-t="mn_game"></h2>
+    <button class="mi" data-info="how"><svg class="ic" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/></svg><span data-t="how"></span></button>
+    <button id="btnSound" class="mi sw" role="switch" aria-checked="true"><svg class="ic" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span data-t="sound"></span><small></small></button>
+    <button id="btnMotion" class="mi sw" role="switch" aria-checked="false"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></svg><span data-t="motion"></span><small></small></button>
+    <div class="mi"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span data-t="mn_lang"></span>
+      <div class="lang" role="group" aria-label="Lugha / Language"><button data-lang="sw" aria-pressed="true">SW</button><button data-lang="en" aria-pressed="false">EN</button></div></div>
+    <h2 class="msec" data-t="mn_support"></h2>
+    <button class="mi" data-info="help"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg><span data-t="mn_help"></span></button>
+    <button class="mi" data-info="terms"><svg class="ic" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg><span data-t="mn_terms"></span></button>
+    <button class="mi" data-info="play"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><span data-t="play"></span><small>18+</small></button>
+    <button id="mnSignin" class="mi" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M14 4h5v16h-5M9 8l4 4-4 4M13 12H3"/></svg><span data-t="signin"></span></button>
+    <button id="btnLogout" class="mi out" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M9 12h10"/></svg><span data-t="logout"></span></button>
+    <p class="mver" data-t="proto"></p>
+  </section>
+
+  <section id="profile" class="screen">
+    <header class="top">
+      <button id="pfBack" class="link" data-t="back"></button>
+      <span class="proto" data-t="mn_profile"></span>
+    </header>
+    <h2 class="label" data-t="pf_name"></h2>
+    <form id="pfForm" class="nick" novalidate>
+      <input id="inPfName" autocomplete="nickname" maxlength="16" data-ph="fb_name_p">
+      <button class="btn ghost" data-t="fb_save"></button>
+    </form>
+    <p class="err" id="errPf" role="alert"></p>
+    <p class="pfok" id="pfOk" role="status"></p>
+    <ul class="pfrows" id="pfRows"></ul>
+  </section>
+
+  <section id="info" class="screen">
+    <header class="top">
+      <button id="infBack" class="link" data-t="back"></button>
+      <span class="proto">Danadana</span>
+    </header>
+    <h2 class="boardh" id="infH"></h2>
+    <div class="inf" id="infBody"></div>
   </section>
 
   <section id="account" class="screen">
