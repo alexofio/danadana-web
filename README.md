@@ -49,7 +49,7 @@ Characters: `scenes.js` `SETS` holds four full sets of 18 pose pictures: the man
 
 ## Challenges between friends (free)
 
-Home → "Changamoto na marafiki". A host starts a challenge and shares `/?ch=CODE`; up to five phones get the same ball
+Home → "Challenge na marafiki". A host starts a challenge and shares `/?ch=CODE`; up to five phones get the same ball
 on the street. Live: the host starts everyone together and the last one juggling wins. Own time: one turn each within
 24 hours, best score wins. No sign-in and no tokens: a player is this phone's device key with a nickname, as on the
 free board. The page polls the portal (`/danadana/api/ch/*`); scores are counted there from the touch log.
