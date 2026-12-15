@@ -198,3 +198,11 @@ body {
 .nick input { min-width: 0; }
 .nick .btn { width: auto; padding-left: 16px; padding-right: 16px; }
 .result .card { max-height: 94%; overflow-y: auto; }
+
+/* choose your player */
+#avatar { padding: 14px 18px calc(14px + env(safe-area-inset-bottom)); gap: 12px; overflow-y: auto; }
+.avview { align-self: center; width: min(62vw, 240px); height: auto; aspect-ratio: 5 / 6; border-radius: 18px; background: radial-gradient(120% 90% at 50% 100%, var(--navy-3), var(--navy-2)); border: 1px solid var(--line); }
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.swatch { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--line); padding: 0; cursor: pointer; }
+.swatch[aria-checked="true"] { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(253, 188, 2, .25); }
+#avatar .label { margin: 4px 0 0; }

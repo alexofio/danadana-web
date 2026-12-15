@@ -127,6 +127,77 @@ for (const [key, p] of Object.entries(POSES)) {
   p.img.src = p.src;
 }
 const ready = (p) => !!p && !!p.img && p.img.complete && p.img.naturalWidth > 0;
+
+// ----- the player's look: skin tone and jersey colour -----
+// The pictures are drawn once, in tone 4 with the gold jersey. Any other choice is made on the phone by recolouring
+// them: a small mask per picture (img/mask/, 0 nothing, 128 skin, 255 jersey) says which pixels to change, and the
+// shading of the drawing is kept. Masks are only fetched when a player picks something other than the default.
+export const TONES = { 1: [214, 160, 118], 2: [186, 128, 88], 3: [154, 98, 64], 4: [121, 68, 46], 5: [96, 54, 38], 6: [72, 41, 31] };
+export const TOPS = { gold: null, navy: [31, 52, 110], red: [206, 42, 48], green: [26, 150, 84], white: [240, 240, 236], sky: [96, 178, 232], orange: [240, 122, 26], black: [38, 38, 44] };
+export const TOP_SWATCH = { ...TOPS, gold: [253, 188, 2] };
+const JERSEY_LUM = 0.299 * 235 + 0.587 * 195 + 0.114 * 10; // brightness of the gold jersey as drawn
+let look = { tone: 4, top: 'gold' };
+let lookKey = '4:gold';
+const plain = () => look.tone === 4 && look.top === 'gold';
+
+function paint(p) {
+  // one picture, recoloured for the current look
+  const c = document.createElement('canvas');
+  c.width = p.w;
+  c.height = p.h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(p.mask, 0, 0, p.w, p.h);
+  const m = x.getImageData(0, 0, p.w, p.h).data;
+  x.clearRect(0, 0, p.w, p.h);
+  x.drawImage(p.img, 0, 0, p.w, p.h);
+  const im = x.getImageData(0, 0, p.w, p.h), d = im.data;
+  const t = TONES[look.tone], b = TONES[4], top = TOPS[look.top];
+  const kr = t[0] / b[0], kg = t[1] / b[1], kb = t[2] / b[2];
+  for (let i = 0; i < d.length; i += 4) {
+    const part = m[i];
+    if (part > 200) {
+      if (!top) continue;
+      const sh = Math.max(0.35, Math.min(1.12, (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / JERSEY_LUM));
+      d[i] = Math.min(255, top[0] * sh);
+      d[i + 1] = Math.min(255, top[1] * sh);
+      d[i + 2] = Math.min(255, top[2] * sh);
+    } else if (part > 90 && look.tone !== 4) {
+      d[i] = Math.min(255, d[i] * kr);
+      d[i + 1] = Math.min(255, d[i + 1] * kg);
+      d[i + 2] = Math.min(255, d[i + 2] * kb);
+    }
+  }
+  x.putImageData(im, 0, 0);
+  return c;
+}
+// What to draw for a pose: the recoloured picture once it can be made, the drawn one until then.
+function artOf(p) {
+  if (plain()) return p.img;
+  if (p.artKey === lookKey) return p.art;
+  if (!p.mask) {
+    p.mask = new Image();
+    p.mask.decoding = 'async';
+    p.mask.src = p.src.replace('img/', 'img/mask/').replace('.webp', '.png');
+  }
+  if (!(p.mask.complete && p.mask.naturalWidth > 0)) return p.img;
+  try { p.art = paint(p); } catch { p.art = p.img; }
+  p.artKey = lookKey;
+  return p.art;
+}
+export function setLook(av) {
+  const tone = TONES[av && av.tone] ? Number(av.tone) : 4;
+  const top = av && Object.prototype.hasOwnProperty.call(TOPS, av.topColour) ? av.topColour : 'gold';
+  look = { tone, top };
+  lookKey = `${tone}:${top}`;
+}
+// For the builder's preview: one pose, standing height `u` px, feet at (x, y).
+export function drawPose(ctx, key, x, y, u) {
+  const p = POSES[key];
+  if (!ready(p)) return false;
+  const k = u / STAND_H;
+  ctx.drawImage(artOf(p), x - p.cx * k, y - p.h * k, p.w * k, p.h * k);
+  return !plain() && p.artKey !== lookKey ? false : true;
+}
 export const poseReady = (key) => ready(POSES[key]);
 
 const poseFor = (key) => {
@@ -191,7 +262,7 @@ export function drawPlayer(ctx, w, h, fig) {
     ctx.save();
     ctx.scale(l.flip * fig.sx, fig.sy);
     ctx.globalAlpha = l.a;
-    ctx.drawImage(p.img, -p.cx * k, -p.h * k, p.w * k, p.h * k);
+    ctx.drawImage(artOf(p), -p.cx * k, -p.h * k, p.w * k, p.h * k);
     ctx.restore();
   }
   ctx.restore();

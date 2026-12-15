@@ -1,5 +1,5 @@
 import { Game } from './game.js';
-import { mountScene, unmountScene, motionWanted, setMotion } from './scenes.js';
+import { mountScene, unmountScene, motionWanted, setMotion, setLook, drawPose, TONES, TOP_SWATCH } from './scenes.js';
 import * as snd from './audio.js';
 import { STRINGS, getLang, setLang } from './i18n.js';
 import { api, token, setToken } from './api.js';
@@ -130,6 +130,59 @@ function start(opts = {}) {
   });
   if (isLocal) { window.__game = game; window.__snd = snd; }
 }
+
+// ---------- your player: skin tone and jersey colour ----------
+// Kept on the phone (dd_avatar) so it works without signing in; a signed-in player's choice is also saved to the account.
+function savedAvatar() {
+  try { const a = JSON.parse(localStorage.getItem('dd_avatar') || 'null'); if (a && typeof a === 'object') return a; } catch {}
+  return { tone: 4, topColour: 'gold' };
+}
+let avatar = savedAvatar();
+let avDraft = { ...avatar };
+let avTimer = 0;
+setLook(avatar);
+function drawAvatar() {
+  const c = $('#avView'), x = c.getContext('2d');
+  x.clearRect(0, 0, c.width, c.height);
+  return drawPose(x, 'ready', c.width / 2, c.height - 14, c.height - 40) || drawPose(x, 'stand', c.width / 2, c.height - 14, c.height - 40);
+}
+function previewAvatar() {
+  // the recoloured picture needs its mask, which may still be arriving: draw now and again until it is done
+  clearInterval(avTimer);
+  let tries = 0;
+  const go = () => { if (drawAvatar() || ++tries > 40) clearInterval(avTimer); };
+  avTimer = setInterval(go, 120);
+  go();
+}
+function swatches(box, items, current, pick, label) {
+  box.innerHTML = '';
+  for (const [key, rgb] of items) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch';
+    b.style.background = `rgb(${rgb.join(',')})`;
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(String(key) === String(current)));
+    b.setAttribute('aria-label', label(key));
+    b.addEventListener('click', () => pick(key));
+    box.append(b);
+  }
+}
+function showAvatar() {
+  swatches($('#avTones'), Object.entries(TONES), avDraft.tone, (k) => { avDraft.tone = Number(k); setLook(avDraft); showAvatar(); }, (k) => t('av_tone_n').replace('{n}', k));
+  swatches($('#avTops'), Object.entries(TOP_SWATCH), avDraft.topColour, (k) => { avDraft.topColour = k; setLook(avDraft); showAvatar(); }, (k) => k);
+  previewAvatar();
+}
+$('#btnAvatar').addEventListener('click', () => { avDraft = { ...avatar }; $('#errAv').textContent = ''; show('avatar'); showAvatar(); });
+$('#avBack').addEventListener('click', () => { clearInterval(avTimer); setLook(avatar); show('home'); });
+$('#avSave').addEventListener('click', () => {
+  avatar = { tone: avDraft.tone, topColour: avDraft.topColour };
+  try { localStorage.setItem('dd_avatar', JSON.stringify(avatar)); } catch {}
+  setLook(avatar);
+  clearInterval(avTimer);
+  if (token()) api('/me', { method: 'POST', body: { avatar } }).catch(() => {}); // best effort: the phone's copy is what the game uses
+  show('home');
+});
 
 // ---------- free play: the open score board, and sharing ----------
 // No sign-in: this phone has a random key of its own, and the board knows it only by that key.

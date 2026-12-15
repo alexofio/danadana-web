@@ -40,3 +40,7 @@ the custom domains in `wrangler.jsonc` then get their DNS records and certificat
 - Pictures and their anchor points are in `scenes.js` `POSES` (`cx` body centre, `ax`/`sy` where the ball meets him). Moves per kind of touch are in `player.js` `MOVES` and `TRICKS`.
 - The chosen move sets how high the ball is met (`Game.setUp`), so the ball always lands on the limb. Scoring never sees it.
 - On data-saver or 2G only the four core pictures are fetched.
+
+## Your player (skin tone and jersey colour)
+
+The pictures are drawn once (tone 4, gold jersey). `scenes.js` recolours them on the phone for any other choice, using a mask per picture in `public/img/mask/` (0 nothing, 128 skin, 255 jersey; made by `tools` outside this repo from the pictures). Masks are fetched only when a player picks a non-default look. The choice is kept in `dd_avatar` and, when signed in, sent to `/me`.
