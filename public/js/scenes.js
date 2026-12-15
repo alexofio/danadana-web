@@ -4,31 +4,32 @@
 
 export const GROUND = 0.9; // where the player stands, as a share of the canvas height
 
-// slots: the blank advert boards painted into each scene, as shares of the picture (x, y, width, height),
-// measured by eye from the stills. A sponsor's artwork is laid over these later.
+// slots: the blank advert boards painted into each scene. q = the board's four corners (top left, top right,
+// bottom right, bottom left) as shares of the picture, measured from the stills; a sponsor's artwork is laid over
+// them in perspective (ads.js). tile: the artwork repeats along the board instead of being cropped to it.
 export const SCENES = {
   mtaani: {
     still: 'img/mtaani.webp',
     video: 'video/mtaani.mp4',
     slots: [
-      { id: 'billboard', x: 0.033, y: 0.562, w: 0.173, h: 0.06 },
-      { id: 'wall', x: 0.795, y: 0.743, w: 0.189, h: 0.048 },
+      { id: 'billboard', q: [[0.0412, 0.5625], [0.2008, 0.5759], [0.1995, 0.6198], [0.0412, 0.6109]] },
+      { id: 'wall', q: [[0.8019, 0.7426], [0.9787, 0.7463], [0.9734, 0.7872], [0.7965, 0.7842]] },
     ],
   },
   ufukweni: {
     still: 'img/ufukweni.webp',
     video: 'video/ufukweni.mp4',
     slots: [
-      { id: 'billboard', x: 0.037, y: 0.701, w: 0.238, h: 0.067 },
-      { id: 'kiosk', x: 0.729, y: 0.655, w: 0.215, h: 0.039 },
+      { id: 'billboard', q: [[0.0452, 0.7031], [0.2686, 0.7054], [0.2686, 0.7649], [0.0452, 0.7649]] },
+      { id: 'kiosk', q: [[0.7301, 0.6592], [0.9415, 0.6585], [0.9322, 0.6920], [0.7367, 0.6920]] },
     ],
   },
   uwanjani: {
     still: 'img/uwanjani.webp',
     video: 'video/uwanjani.mp4',
     slots: [
-      { id: 'screen', x: 0.779, y: 0.448, w: 0.192, h: 0.067 },
-      { id: 'boards', x: 0, y: 0.83, w: 1, h: 0.033 },
+      { id: 'screen', q: [[0.7832, 0.4650], [0.9588, 0.4494], [0.9614, 0.5015], [0.7832, 0.5134]] },
+      { id: 'boards', q: [[0.0000, 0.8311], [1.0000, 0.8311], [1.0000, 0.8624], [0.0000, 0.8624]], tile: true },
     ],
   },
 };
@@ -234,6 +235,7 @@ function fetchSet(set, only) {
   // a character's pictures are fetched the first time that character is chosen
   for (const [key, p] of Object.entries(set)) {
     if (p.img || (lite && !CORE.includes(key)) || (only && !only.includes(key))) continue;
+    p.key = key;
     p.img = new Image();
     p.img.decoding = 'async';
     p.img.src = p.src;
@@ -260,9 +262,42 @@ export const PARTS = {
 const partOf = (m) => (m > 210 ? 'top' : m > 150 ? 'socks' : m > 99 ? 'skin' : m > 55 ? 'bottom' : m > 20 ? 'boots' : null);
 let look = { tone: 4, top: 'gold', bottom: 'navy', socks: 'white', boots: 'gold' };
 let lookKey = '4:gold:navy:white:gold';
-const plain = () => lookKey === '4:gold:navy:white:gold';
+const plain = () => lookKey === '4:gold:navy:white:gold' && !logo;
+// A sponsor's logo on the chest of the jersey (advertising). Drawn into each picture where the jersey is, so arms and
+// the ball's side of the body cover it as they should. Poses that show the back carry none.
+let logo = null, logoId = '';
+const NO_LOGO = ['neckstall'];
+export function setJerseyLogo(img, id) { logo = img || null; logoId = img ? String(id) : ''; }
+function stamp(c, x, m, p, flipped) {
+  // where the chest is: the jersey's box, and the middle of its upper part
+  const w = p.w, h = p.h;
+  let x0 = w, x1 = 0, y0 = h, y1 = 0;
+  for (let y = 0; y < h; y += 2) for (let i = (y * w) * 4, xx = 0; xx < w; xx += 2, i += 8) if (m[i] > 210) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0 || y1 <= y0) return;
+  const bh = y1 - y0, ya = Math.round(y0 + bh * 0.2), yb = Math.round(y0 + bh * 0.5);
+  let sum = 0, n = 0;
+  for (let y = ya; y < yb; y += 2) for (let i = (y * w + x0) * 4, xx = x0; xx <= x1; xx += 2, i += 8) if (m[i] > 210) { sum += xx; n++; }
+  if (n < 40) return;
+  const cx = sum / n, rowW = (n * 2) / ((yb - ya) / 2), cy = y0 + bh * 0.34;
+  const lw = Math.max(16, Math.min(64, rowW * 0.4)), lh = Math.min(lw * 1.2, lw * (logo.naturalHeight / logo.naturalWidth));
+  const L = document.createElement('canvas');
+  L.width = w; L.height = h;
+  const lx = L.getContext('2d', { willReadFrequently: true });
+  lx.save();
+  lx.translate(cx, cy);
+  if (flipped) lx.scale(-1, 1); // the picture is drawn mirrored for the other leg: keep the logo readable
+  lx.drawImage(logo, -lw / 2, -lh / 2, lw, lh);
+  lx.restore();
+  const bx = Math.max(0, Math.floor(cx - lw / 2 - 1)), by = Math.max(0, Math.floor(cy - lh / 2 - 1)), bw = Math.min(w - bx, Math.ceil(lw + 3)), bhh = Math.min(h - by, Math.ceil(lh + 3));
+  const d = lx.getImageData(bx, by, bw, bhh);
+  for (let y = 0; y < bhh; y++) for (let xx = 0; xx < bw; xx++) if (m[((by + y) * w + bx + xx) * 4] <= 210) d.data[(y * bw + xx) * 4 + 3] = 0;
+  lx.putImageData(d, bx, by);
+  x.globalAlpha = 0.93;
+  x.drawImage(L, 0, 0);
+  x.globalAlpha = 1;
+}
 
-function paint(p) {
+function paint(p, flipped = false) {
   // one picture, recoloured for the current look
   const c = document.createElement('canvas');
   c.width = p.w;
@@ -294,21 +329,24 @@ function paint(p) {
     d[i + 2] = Math.min(255, col[2] * sh);
   }
   x.putImageData(im, 0, 0);
+  if (logo && !NO_LOGO.includes(p.key)) { try { stamp(c, x, m, p, flipped); } catch { /* the picture stays without a logo */ } }
   return c;
 }
 // What to draw for a pose: the recoloured picture once it can be made, the drawn one until then.
-function artOf(p) {
+function artOf(p, flipped = false) {
   if (plain()) return p.img;
-  if (p.artKey === lookKey) return p.art;
+  // a mirrored copy is kept only when there is a logo to keep readable
+  const f = flipped && !!logo, key = `${lookKey}:${logoId}`, slot = f ? 'artF' : 'art', kslot = f ? 'artKeyF' : 'artKey';
+  if (p[kslot] === key) return p[slot];
   if (!p.mask) {
     p.mask = new Image();
     p.mask.decoding = 'async';
     p.mask.src = p.src.replace('img/', 'img/mask/').replace('.webp', '.png');
   }
   if (!(p.mask.complete && p.mask.naturalWidth > 0)) return p.img;
-  try { p.art = paint(p); } catch { p.art = p.img; }
-  p.artKey = lookKey;
-  return p.art;
+  try { p[slot] = paint(p, f); } catch { p[slot] = p.img; }
+  p[kslot] = key;
+  return p[slot];
 }
 // preview: the builder is only trying a look on, so fetch the one picture it shows and not the whole set
 export function setLook(av, preview = false) {
@@ -325,7 +363,7 @@ export function drawPose(ctx, key, x, y, u) {
   if (!ready(p)) return false;
   const k = u / STAND_H;
   ctx.drawImage(artOf(p), x - p.cx * k, y - p.h * k, p.w * k, p.h * k);
-  return !plain() && p.artKey !== lookKey ? false : true;
+  return !plain() && p.artKey !== `${lookKey}:${logoId}` ? false : true;
 }
 export const poseReady = (key) => ready(POSES[key]);
 
@@ -391,7 +429,7 @@ export function drawPlayer(ctx, w, h, fig) {
     ctx.save();
     ctx.scale(l.flip * fig.sx, fig.sy);
     ctx.globalAlpha = l.a;
-    ctx.drawImage(artOf(p), -p.cx * k, -p.h * k, p.w * k, p.h * k);
+    ctx.drawImage(artOf(p, l.flip * fig.sx < 0), -p.cx * k, -p.h * k, p.w * k, p.h * k);
     ctx.restore();
   }
   ctx.restore();

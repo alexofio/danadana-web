@@ -1,0 +1,173 @@
+// Danadana — adverts on the player site. Four places: a 320 × 100 banner at the bottom of the screens outside a round,
+// a full-page advert after every few free rounds (held a few seconds before it can be closed), the boards painted
+// into each scene, and a logo on the player's jersey. What is live comes from the portal; with nothing live, nothing
+// shows and no space is taken. Adverts never touch the rules or the score.
+import { api } from './api.js';
+import { SCENES, setJerseyLogo } from './scenes.js';
+
+const $ = (s) => document.querySelector(s);
+const PIC = 752 / 1344; // the scene pictures' shape (width / height)
+let live = null; // what the portal says is live
+let device = () => '';
+let queue = new Set(); // adverts shown since the last report
+let bannerAd = null, bannerAt = 0;
+let interTimer = 0;
+const pick = (list) => (list && list.length ? list[Math.floor(Math.random() * list.length)] : null);
+const count = (ad) => { if (ad) queue.add(ad.id); };
+async function flush() {
+  if (!queue.size) return;
+  const ids = [...queue];
+  queue = new Set();
+  try { await api('/ads/seen', { method: 'POST', auth: false, body: { device: device(), ids } }); } catch { /* a missed count is fine */ }
+}
+async function open(ad) {
+  if (!ad || !ad.link) return;
+  const w = window.open('', '_blank'); // opened in the tap itself, so the phone allows it
+  try {
+    const r = await api('/ads/click', { method: 'POST', auth: false, body: { device: device(), id: ad.id } });
+    if (w) { w.opener = null; w.location = r.url; } else location.href = r.url;
+  } catch { if (w) w.close(); }
+}
+
+// ----- banner -----
+function bannerWanted() {
+  if (!live || !live.banner.length) return false;
+  const on = document.querySelector('.screen.on');
+  if (!on) return false;
+  if (on.id === 'game') return $('#result').classList.contains('on'); // never while the ball is in play
+  return !['account', 'wallet', 'avatar'].includes(on.id); // forms and payments stay clear
+}
+function drawBanner(force) {
+  const box = $('#adBanner'), want = bannerWanted();
+  $('#app').classList.toggle('has-ad', want);
+  box.hidden = !want;
+  if (!want) return;
+  if (!bannerAd || force || Date.now() - bannerAt > 30000) {
+    const others = live.banner.filter((a) => !bannerAd || a.id !== bannerAd.id);
+    bannerAd = pick(others.length ? others : live.banner);
+    bannerAt = Date.now();
+    box.querySelector('img').src = bannerAd.src;
+    box.classList.toggle('link', !!bannerAd.link);
+    count(bannerAd);
+  }
+}
+
+// ----- the boards in the scene -----
+let boardsAt = null; // the stage and scene on screen, to place the boards again when the screen turns or resizes
+export function placeBoards(stage, env) {
+  boardsAt = { stage, env, picks: {} };
+  layBoards(true);
+}
+function layBoards(counted) {
+  if (!boardsAt) return;
+  const { stage, env, picks } = boardsAt;
+  stage.querySelectorAll('.adboard').forEach((e) => e.remove());
+  const s = SCENES[env];
+  if (!live || !s) return;
+  const W = stage.clientWidth, H = stage.clientHeight;
+  if (!W || !H) return;
+  // the picture covers the stage, pinned to the bottom and centred
+  const dh = Math.max(H, W / PIC), dw = dh * PIC, left = (W - dw) / 2, top = H - dh;
+  for (const slot of s.slots) {
+    const ad = picks[slot.id] || (picks[slot.id] = pick(live.scene[`${env}:${slot.id}`]));
+    if (!ad) continue;
+    const c = slot.q.map(([x, y]) => [left + x * dw, top + y * dh]);
+    // a flat box the size of the board, then bent onto its four corners
+    const bw = (Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]) + Math.hypot(c[2][0] - c[3][0], c[2][1] - c[3][1])) / 2;
+    const bh = (Math.hypot(c[3][0] - c[0][0], c[3][1] - c[0][1]) + Math.hypot(c[2][0] - c[1][0], c[2][1] - c[1][1])) / 2;
+    const el = document.createElement('div');
+    el.className = 'adboard';
+    el.style.cssText = `width:${bw}px;height:${bh}px;background-image:url("${ad.src}");transform:${bend(bw, bh, c)}`;
+    if (slot.tile) el.classList.add('tile');
+    stage.append(el);
+    if (counted) count(ad);
+  }
+}
+// The CSS transform that carries a w × h box onto four corners (top left, top right, bottom right, bottom left).
+function bend(w, h, c) {
+  const src = [[0, 0], [w, 0], [w, h], [0, h]], A = [], b = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = src[i], [u, v] = c[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+  }
+  // Gaussian elimination on the 8 × 8 system
+  for (let i = 0; i < 8; i++) {
+    let m = i;
+    for (let r = i + 1; r < 8; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r;
+    [A[i], A[m]] = [A[m], A[i]]; [b[i], b[m]] = [b[m], b[i]];
+    for (let r = i + 1; r < 8; r++) {
+      const f = A[r][i] / A[i][i];
+      for (let k = i; k < 8; k++) A[r][k] -= f * A[i][k];
+      b[r] -= f * b[i];
+    }
+  }
+  const hh = new Array(8);
+  for (let i = 7; i >= 0; i--) {
+    let sum = b[i];
+    for (let k = i + 1; k < 8; k++) sum -= A[i][k] * hh[k];
+    hh[i] = sum / A[i][i];
+  }
+  const [a, b2, c2, d, e, f, g, k2] = hh;
+  return `matrix3d(${a},${d},0,${g},${b2},${e},0,${k2},0,0,1,0,${c2},${f},0,1)`;
+}
+// ----- the logo on the jersey -----
+let jerseyAd = null;
+export function wearLogo() {
+  const ad = live ? pick(live.jersey) : null;
+  if (!ad) { jerseyAd = null; setJerseyLogo(null, null); return; }
+  if (jerseyAd && jerseyAd.id === ad.id) { count(ad); return; }
+  jerseyAd = ad;
+  const im = new Image();
+  im.decoding = 'async';
+  im.onload = () => { if (jerseyAd === ad) setJerseyLogo(im, ad.id); };
+  im.src = ad.src;
+  count(ad);
+}
+
+// ----- the full-page advert after every few free rounds -----
+const N_KEY = 'dd_ad_n';
+// A free round (practice or a free challenge) has just ended. Returns true when an advert is on its way.
+export function afterFreeRound(labels) {
+  if (!live || !live.interstitial.length) return false;
+  let n = 0;
+  try { n = Number(sessionStorage.getItem(N_KEY) || 0) + 1; sessionStorage.setItem(N_KEY, String(n)); } catch { return false; }
+  if (n % live.every !== 0) return false;
+  const ad = pick(live.interstitial), box = $('#adInter'), close = $('#adClose');
+  clearTimeout(interTimer);
+  interTimer = setTimeout(() => {
+    box.querySelector('img').src = ad.src;
+    box.dataset.id = ad.id;
+    box.classList.toggle('link', !!ad.link);
+    box.hidden = false;
+    count(ad);
+    flush();
+    let left = live.seconds;
+    close.disabled = true;
+    const tick = () => {
+      if (box.hidden) return;
+      if (left <= 0) { close.disabled = false; close.textContent = labels.close; return; }
+      close.textContent = labels.wait.replace('{n}', left);
+      left -= 1;
+      interTimer = setTimeout(tick, 1000);
+    };
+    tick();
+  }, 900);
+  return true;
+}
+
+export async function initAds(getDevice) {
+  device = getDevice;
+  try { live = await api('/ads', { auth: false }); } catch { live = null; }
+  if (!live || !live.on) { live = null; return; }
+  $('#adBanner').addEventListener('click', () => open(bannerAd));
+  $('#adInter').querySelector('img').addEventListener('click', () => open(live.interstitial.find((a) => a.id === $('#adInter').dataset.id)));
+  $('#adClose').addEventListener('click', () => { $('#adInter').hidden = true; clearTimeout(interTimer); drawBanner(true); });
+  // the banner follows the screens: watch which one is on, and the result card
+  new MutationObserver(() => drawBanner(false)).observe($('#app'), { attributes: true, attributeFilter: ['class'], subtree: true });
+  setInterval(() => { drawBanner(false); flush(); }, 5000);
+  addEventListener('pagehide', flush);
+  addEventListener('resize', () => layBoards(false));
+  wearLogo();
+  drawBanner(true);
+}

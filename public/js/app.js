@@ -1,6 +1,7 @@
 import { Game } from './game.js';
 import { mountScene, unmountScene, motionWanted, setMotion, setLook, drawPose, TONES, KIT, PARTS, HAIR, charOf, standSrc } from './scenes.js';
 import * as snd from './audio.js';
+import { initAds, placeBoards, wearLogo, afterFreeRound } from './ads.js';
 import { STRINGS, getLang, setLang } from './i18n.js';
 import { api, token, setToken } from './api.js';
 
@@ -86,6 +87,8 @@ function start(opts = {}) {
   if (chal && chal.live) startBeat(chal.code, () => liveTouches);
   show('game');
   mountScene($('#stage'), playEnv);
+  wearLogo(); // a sponsor's logo on the jersey and artwork on the scene's boards, when any are live
+  placeBoards($('#stage'), playEnv);
   snd.unlock(); // start() always follows a tap, which is when a phone allows sound
   snd.startAmbient(playEnv);
   $('#result').classList.remove('on');
@@ -131,6 +134,7 @@ function start(opts = {}) {
         if (playEnv === 'mtaani') postFree(r);
       }
       lastScore = r.score;
+      if (!ranked) afterFreeRound({ wait: t('ad_wait'), close: t('ad_close') }); // ranked rounds are advert-free
       try { localStorage.setItem('dd_played', '1'); } catch {}
       $('#homeHow').hidden = true; // the steps stay under Menu → How to play
       $('#result').classList.add('on');
@@ -1097,6 +1101,8 @@ $('#btnRoom').addEventListener('click', () => { leaveGame(); if (room) enterRoom
 
 try { if (localStorage.getItem('dd_played')) $('#homeHow').hidden = true; } catch {}
 drawChip();
+
+initAds(device);
 
 // danadana.co.tz/?snd=1 shows what the sound system is doing, for checking a phone that stays silent.
 if (new URLSearchParams(location.search).has('snd')) {
