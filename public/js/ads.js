@@ -136,7 +136,9 @@ export function afterFreeRound(labels) {
   const ad = pick(live.interstitial), box = $('#adInter'), close = $('#adClose');
   clearTimeout(interTimer);
   interTimer = setTimeout(() => {
-    box.querySelector('img').src = ad.src;
+    const im = box.querySelector('img'), vd = box.querySelector('video');
+    im.hidden = !!ad.video; vd.hidden = !ad.video;
+    if (ad.video) { im.removeAttribute('src'); vd.src = ad.src; vd.play().catch(() => {}); } else im.src = ad.src;
     box.dataset.id = ad.id;
     box.classList.toggle('link', !!ad.link);
     box.hidden = false;
@@ -161,8 +163,8 @@ export async function initAds(getDevice) {
   try { live = await api('/ads', { auth: false }); } catch { live = null; }
   if (!live || !live.on) { live = null; return; }
   $('#adBanner').addEventListener('click', () => open(bannerAd));
-  $('#adInter').querySelector('img').addEventListener('click', () => open(live.interstitial.find((a) => a.id === $('#adInter').dataset.id)));
-  $('#adClose').addEventListener('click', () => { $('#adInter').hidden = true; clearTimeout(interTimer); drawBanner(true); });
+  for (const el of $('#adInter').querySelectorAll('img, video')) el.addEventListener('click', () => open(live.interstitial.find((a) => a.id === $('#adInter').dataset.id)));
+  $('#adClose').addEventListener('click', () => { const v = $('#adInter video'); v.pause(); v.removeAttribute('src'); v.load(); $('#adInter').hidden = true; clearTimeout(interTimer); drawBanner(true); });
   // the banner follows the screens: watch which one is on, and the result card
   new MutationObserver(() => drawBanner(false)).observe($('#app'), { attributes: true, attributeFilter: ['class'], subtree: true });
   setInterval(() => { drawBanner(false); flush(); }, 5000);
