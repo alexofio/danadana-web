@@ -32,6 +32,15 @@
       <p class="tag" data-t="tagline"></p>
     </div>
 
+    <section id="xc" class="xc" hidden>
+      <div class="xchead"><strong id="xcName"></strong><em id="xcTime"></em></div>
+      <p class="xcprize" id="xcPrize"></p>
+      <p class="xcline" id="xcLine"></p>
+      <button id="xcPlay" class="btn primary"></button>
+      <p class="xcsub" id="xcSub"></p>
+      <button id="xcBoard" class="link" data-t="xc_boards"></button>
+    </section>
+
     <h2 class="label" data-t="choose"></h2>
     <div class="envs">
       <button class="env env-mtaani" data-env="mtaani" aria-pressed="true">
@@ -186,6 +195,7 @@
       <span id="walRounds"></span>
     </div>
     <div id="walFree" class="note" hidden data-t="wal_free"></div>
+    <div id="walDaily" class="note" hidden></div>
     <div id="walBuy">
       <h2 class="label" data-t="wal_choose"></h2>
       <div class="packs" id="packs"></div>
@@ -207,10 +217,15 @@
       <span class="proto" id="brdCamp"></span>
     </header>
     <h2 class="boardh" data-t="board_h"></h2>
+    <div class="tabs" id="brdTabs" role="tablist" hidden>
+      <button role="tab" data-tab="ch" aria-selected="true" data-t="tab_ch"></button>
+      <button role="tab" data-tab="day" aria-selected="false" data-t="tab_day"></button>
+      <button role="tab" data-tab="all" aria-selected="false" data-t="tab_all"></button>
+    </div>
     <p class="hint" id="brdMeta"></p>
     <div class="note" id="brdMe"></div>
     <ol class="rank" id="brdList"></ol>
-    <h2 class="label" data-t="board_prizes"></h2>
+    <h2 class="label" id="brdPrizesH" data-t="board_prizes"></h2>
     <ul class="hist" id="brdPrizes"></ul>
     <p class="err" id="errBoard" role="alert"></p>
   </section>

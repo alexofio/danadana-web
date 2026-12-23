@@ -26,7 +26,12 @@ async function route(request, env, url) {
   if (url.pathname.startsWith('/danadana/')) {
     if (!env.PORTAL) return Response.json({ error: 'The Danadana API is not connected yet.', code: 'unavailable' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
     const fwd = new URL(url); fwd.hostname = APEX; fwd.protocol = 'https:'; fwd.port = '';
-    return env.PORTAL.fetch(new Request(fwd.toString(), request));
+    // The visitor's country, from this Worker's own connection, for campaigns limited to some countries. Whatever a
+    // browser sent in this header is thrown away: the portal trusts it only because it always comes from here.
+    const out = new Request(fwd.toString(), request);
+    const country = String(env.DEV_COUNTRY || request.cf?.country || '').toUpperCase();
+    if (/^[A-Z]{2}$/.test(country)) out.headers.set('x-dd-country', country); else out.headers.delete('x-dd-country');
+    return env.PORTAL.fetch(out);
   }
   return env.ASSETS.fetch(request);
 }

@@ -387,7 +387,7 @@ async function startRanked() {
     refreshWallet().catch(() => {}); // the balance decides whether full-page adverts show
     start({ round: r.round });
   } catch (e) {
-    if (e.code === 'no_tokens' && offerReward()) { show('home'); } else if (e.code === 'no_tokens') { $('#btnWallet').click(); setTimeout(() => { $('#errWallet').textContent = errText(e); }, 600); } else { show('home'); $('#errHome').textContent = errText(e); }
+    if (e.code === 'no_tokens' && offerReward()) { show('home'); } else if (e.code === 'no_tokens' && campaign.sell === false) { show('home'); $('#errHome').textContent = t('err_no_tokens_free'); } else if (e.code === 'no_tokens') { $('#btnWallet').click(); setTimeout(() => { $('#errWallet').textContent = errText(e); }, 600); } else { show('home'); $('#errHome').textContent = errText(e); }
   } finally {
     b.disabled = false;
   }
@@ -397,15 +397,61 @@ async function startRanked() {
 function prizeText(p) {
   return [p.tzs ? `TZS ${Number(p.tzs).toLocaleString('en')}` : '', p.tokens ? `${p.tokens} ${t('tokens').toLowerCase()}` : ''].filter(Boolean).join(' + ');
 }
-async function openBoard() {
+// A free daily challenge (Christmas Challenge) shows three boards: the challenge today, today's free-play board, and
+// the best of the whole campaign. Any other campaign shows its day board alone, as before.
+let brdTab = 'ch';
+const isChallenge = () => !!(campaign && campaign.dailyTokens);
+function boardShell(tab) {
+  brdTab = tab;
   show('board');
   $('#errBoard').textContent = '';
-  $('#brdCamp').textContent = campaign.name;
+  $('#brdCamp').textContent = campaign ? campaign.name : '';
+  $('#brdTabs').hidden = !isChallenge();
+  document.querySelector('#board .boardh').textContent = isChallenge() ? t('boards_h') : t('board_h');
+  document.querySelectorAll('#brdTabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
   $('#brdList').innerHTML = '';
   $('#brdPrizes').innerHTML = '';
+  $('#brdPrizesH').hidden = tab !== 'ch';
+  $('#brdMeta').textContent = '';
   $('#brdMe').textContent = '…';
+}
+function rankRow(place, name, score, me, small) {
+  const li = document.createElement('li');
+  if (me) li.className = 'me';
+  const n = document.createElement('span'); n.className = 'n'; n.textContent = place;
+  const who = document.createElement('span'); who.className = 'who'; who.textContent = name;
+  if (small) { const s = document.createElement('small'); s.textContent = small; who.append(s); }
+  const sc = document.createElement('span'); sc.className = 'sc'; sc.textContent = Number(score).toLocaleString('en');
+  li.append(n, who, sc);
+  return li;
+}
+async function openDayBoard() {
+  boardShell('day');
   let b;
-  try { b = (await api(`/leaderboard?campaign=${encodeURIComponent(campaign.code)}`)).board; } catch (e) { $('#brdMe').textContent = ''; $('#errBoard').textContent = errText(e); return; }
+  try { b = (await api(`/free/board?device=${device()}&limit=50`, { auth: false })).board; } catch (e) { if (brdTab === 'day') { $('#brdMe').textContent = ''; $('#errBoard').textContent = errText(e); } return; }
+  if (brdTab !== 'day') return;
+  $('#brdMeta').textContent = `${t('tab_day_d')} ${t('fb_count').replace('{n}', b.players)}`;
+  $('#brdMe').textContent = b.me.place ? `${t('fb_rank').replace('{r}', b.me.place)} · ${b.me.name || t('fb_anon')} · ${b.me.score}` : t('fb_none');
+  fillRank($('#brdList'), b);
+}
+async function openAllBoard() {
+  boardShell('all');
+  if (!player) { $('#brdMe').textContent = t('signin_first'); return; }
+  let b;
+  try { b = (await api(`/leaderboard?campaign=${encodeURIComponent(campaign.code)}&scope=all`)).board; } catch (e) { if (brdTab === 'all') { $('#brdMe').textContent = ''; $('#errBoard').textContent = errText(e); } return; }
+  if (brdTab !== 'all') return;
+  $('#brdMeta').textContent = t('tab_all_d');
+  $('#brdMe').textContent = b.me && b.me.rank ? `${t('all_me')}: ${b.me.rank} · ${t('all_best')}: ${Number(b.me.best).toLocaleString('en')}` : t('board_me_none');
+  if (!b.top.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = t('board_empty'); $('#brdList').append(li); }
+  b.top.forEach((r) => $('#brdList').append(rankRow(r.rank, r.name, r.score, r.me, r.wins ? t('all_wins').replace('{n}', r.wins) : '')));
+}
+document.querySelectorAll('#brdTabs [data-tab]').forEach((b) => b.addEventListener('click', () => ({ ch: openBoard, day: openDayBoard, all: openAllBoard })[b.dataset.tab]()));
+async function openBoard() {
+  boardShell('ch');
+  if (!player) { $('#brdMe').textContent = t('signin_first'); return; }
+  let b;
+  try { b = (await api(`/leaderboard?campaign=${encodeURIComponent(campaign.code)}`)).board; } catch (e) { if (brdTab === 'ch') { $('#brdMe').textContent = ''; $('#errBoard').textContent = errText(e); } return; }
+  if (brdTab !== 'ch') return;
   $('#brdMeta').textContent = `${t('env_today')}: ${t(b.env)}. ${b.closed ? t('board_closed') : t('board_rule')}`;
   $('#brdMe').textContent = b.me && b.me.rank ? `${t('board_me')}: ${b.me.rank} ${t('of')} ${b.me.players} · ${t('best_today')}: ${b.me.best}` : t('board_me_none');
   const ol = $('#brdList');
@@ -463,6 +509,45 @@ $('#btnPractice').addEventListener('click', () => start());
 $('#btnAgain').addEventListener('click', () => (last === 'ranked' ? startRanked() : start()));
 $('#btnRanked').addEventListener('click', startRanked);
 $('#btnBoard').addEventListener('click', openBoard);
+
+// ---------- the challenge card on the home screen (a free daily competition such as the Christmas Challenge) ----------
+// It sits above the places. Whether this visitor may play is the server's answer (campaign.available), never the phone's.
+let xcTick = 0;
+function untilMidnight() {
+  const EAT = 3 * 3600_000, now = Date.now(), end = Math.floor((now + EAT) / 86400_000 + 1) * 86400_000 - EAT;
+  const m = Math.max(0, Math.floor((end - now) / 60000));
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+}
+function drawChallenge() {
+  const on = isChallenge();
+  $('#xc').hidden = !on;
+  clearInterval(xcTick);
+  if (!on) return;
+  const live = campaign.status === 'live', ok = campaign.available !== false;
+  const first = (campaign.prizes || []).find((p) => p.rank === 1 && p.tzs);
+  $('#xcName').textContent = campaign.name;
+  $('#xcPrize').textContent = first && ok ? t('xc_prize').replace('{tzs}', Number(first.tzs).toLocaleString('en')) : '';
+  const time = () => { $('#xcTime').textContent = live && ok ? t('xc_ends').replace('{t}', untilMidnight()) : ''; };
+  time(); xcTick = setInterval(time, 30000);
+  const lead = campaign.today && campaign.today.leader;
+  $('#xcLine').textContent = !ok ? '' : lead ? t('xc_leader').replace('{name}', lead.name).replace('{score}', Number(lead.score).toLocaleString('en')) : live ? t('xc_first') : '';
+  const btn = $('#xcPlay');
+  btn.hidden = !ok;
+  btn.disabled = !live;
+  btn.textContent = !player ? t('xc_join') : t('xc_play');
+  const rounds = player && wal ? Math.floor(wal.balance / campaign.roundTokens) : null;
+  $('#xcSub').textContent = !ok ? t('xc_country') : !live ? t(campaign.status === 'closed' ? 'xc_over' : 'not_open')
+    : !player ? t('xc_free').replace('{n}', campaign.dailyTokens)
+    : rounds === null ? '' : t('xc_left').replace('{tok}', num(wal.balance)).replace('{r}', rounds);
+  $('#xcBoard').hidden = !ok;
+  // The card is the way into the challenge: the plain ranked button and its board button step aside.
+  $('#btnRanked').hidden = true;
+  $('#btnBoard').hidden = true;
+  $('#btnWallet').hidden = true;
+  $('#btnSignin').hidden = true;   // the card's own button signs people in; the menu has it too
+}
+$('#xcPlay').addEventListener('click', startRanked);
+$('#xcBoard').addEventListener('click', openBoard);
 $('#brdBack').addEventListener('click', () => { show('home'); showAccount(); });
 function leaveGame() {
   stopBeat();
@@ -501,9 +586,9 @@ function campaignCode() {
   const q = new URLSearchParams(location.search).get('c');
   try {
     if (q) sessionStorage.setItem('dd_campaign', q.toUpperCase());
-    return (q || sessionStorage.getItem('dd_campaign') || 'DANADANA').toUpperCase();
+    return (q || sessionStorage.getItem('dd_campaign') || '').toUpperCase();
   } catch {
-    return (q || 'DANADANA').toUpperCase();
+    return (q || '').toUpperCase();
   }
 }
 const errText = (e) => t(`err_${e.code}`) === `err_${e.code}` ? t('err_server') : t(`err_${e.code}`);
@@ -522,7 +607,8 @@ function showAccount() {
   $('#rankedLabel').textContent = campaign ? `${t('ranked')} · ${t('tokens').toLowerCase()} ${campaign.roundTokens}` : t('ranked');
   $('#rankedSub').textContent = !campaign ? t('soon') : !live ? t('not_open') : !player ? t('signin_first') : `${t('env_today')}: ${t(campaign.envOfDay)}`;
   $('#btnBoard').hidden = !(player && campaign);
-  if (player && campaign) refreshWallet().catch(() => {});
+  drawChallenge();
+  if (player && campaign && campaign.available !== false) refreshWallet().catch(() => {});
 }
 function step(id) {
   ['stepPhone', 'stepCode', 'stepName'].forEach((s) => { $(`#${s}`).hidden = s !== id; });
@@ -576,7 +662,11 @@ $('#btnLogout').addEventListener('click', async () => {
 document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', showAccount));
 
 (async () => {
-  campaign = await api(`/campaigns/${encodeURIComponent(campaignCode())}`, { auth: false }).then((r) => r.campaign).catch(() => null);
+  // A campaign named in the link wins. Otherwise the open ones in turn: the Christmas Challenge, then the main campaign.
+  for (const code of campaignCode() ? [campaignCode()] : ['XMAS', 'DANADANA']) {
+    campaign = await api(`/campaigns/${encodeURIComponent(code)}`, { auth: false }).then((r) => r.campaign).catch(() => null);
+    if (campaign) break;
+  }
   if (token()) player = await api('/me').then((r) => r.player).catch(() => null);
   showAccount();
   if (player && !player.displayName) { show('account'); step('stepName'); }
@@ -596,6 +686,7 @@ const PACKS = [1, 3, 5, 10];
 async function refreshWallet() {
   wal = (await api(`/wallet?campaign=${encodeURIComponent(campaign.code)}`)).wallet;
   $('#walBal').textContent = num(wal.balance);
+  if (isChallenge()) drawChallenge();
   drawChip();
   drawMenu();
   drawWallet();
@@ -606,8 +697,12 @@ function drawWallet() {
   $('#walCamp').textContent = campaign.name;
   $('#walBig').textContent = num(wal.balance);
   $('#walRounds').textContent = `${num(wal.rounds)} ${t('rounds_left')}`;
-  $('#walFree').hidden = wal.collecting;
-  $('#walBuy').hidden = !wal.collecting;
+  const selling = wal.sell !== false;
+  $('#walFree').hidden = wal.collecting || !selling;
+  $('#walBuy').hidden = !wal.collecting || !selling;
+  $('#walDaily').hidden = !wal.dailyTokens;
+  $('#walDaily').textContent = wal.dailyTokens ? t('wal_daily').replace('{n}', num(wal.dailyTokens)) : '';
+  document.querySelector('#btnWallet .buy').hidden = !selling;
   const left = wal.spendCapTzs ? Math.max(0, wal.spendCapTzs - wal.spentTodayTzs) : Infinity;
   $('#packs').innerHTML = '';
   PACKS.filter((n) => n <= wal.pack.max).forEach((n) => {

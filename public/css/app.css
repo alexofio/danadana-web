@@ -326,3 +326,17 @@ body {
 .adnote { margin: 0; min-height: 1.3em; text-align: center; font-weight: 700; font-size: 15px; color: var(--yellow, #FDBC02); }
 .adnote.won { color: #36D399; font-size: 17px; }
 .adnote:empty { display: none; }
+
+/* Christmas Challenge card (a free daily competition), above the places */
+.xc { display: grid; gap: 8px; padding: 16px; border-radius: var(--radius); border: 1px solid #7d1f2b; background: linear-gradient(160deg, #7a1422 0%, #3d0f1f 55%, var(--navy-2) 100%); }
+.xchead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.xchead strong { font-size: 19px; font-weight: 800; color: #fff; }
+.xchead em { font-style: normal; font-size: 12px; font-variant-numeric: tabular-nums; color: #ffd9a8; white-space: nowrap; }
+.xcprize { margin: 0; font-size: 22px; font-weight: 800; color: var(--gold); line-height: 1.2; }
+.xcline, .xcsub { margin: 0; font-size: 13px; color: #f3dfe2; }
+.xcsub:empty, .xcline:empty, .xcprize:empty { display: none; }
+.xc .btn { margin: 4px 0 0; }
+.xc .link { justify-self: start; color: #ffd9a8; }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0; }
+.tabs button { font: inherit; font-size: 14px; font-weight: 700; padding: 10px 4px; border-radius: 99px; border: 1px solid var(--line); background: var(--navy-2); color: var(--muted); min-width: 0; }
+.tabs button[aria-selected="true"] { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
