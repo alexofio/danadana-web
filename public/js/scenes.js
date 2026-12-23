@@ -10,7 +10,7 @@ export const GROUND = 0.9; // where the player stands, as a share of the canvas 
 export const SCENES = {
   mtaani: {
     still: 'img/mtaani.webp',
-    video: 'video/mtaani.mp4',
+    video: 'video/mtaani.mp4?v=2',
     slots: [
       { id: 'billboard', q: [[0.0412, 0.5625], [0.2008, 0.5759], [0.1995, 0.6198], [0.0412, 0.6109]] },
       { id: 'wall', q: [[0.8019, 0.7426], [0.9787, 0.7463], [0.9734, 0.7872], [0.7965, 0.7842]] },
@@ -18,7 +18,7 @@ export const SCENES = {
   },
   ufukweni: {
     still: 'img/ufukweni.webp',
-    video: 'video/ufukweni.mp4',
+    video: 'video/ufukweni.mp4?v=2',
     slots: [
       { id: 'billboard', q: [[0.0452, 0.7031], [0.2686, 0.7054], [0.2686, 0.7649], [0.0452, 0.7649]] },
       { id: 'kiosk', q: [[0.7301, 0.6592], [0.9415, 0.6585], [0.9322, 0.6920], [0.7367, 0.6920]] },
@@ -26,7 +26,7 @@ export const SCENES = {
   },
   uwanjani: {
     still: 'img/uwanjani.webp',
-    video: 'video/uwanjani.mp4',
+    video: 'video/uwanjani.mp4?v=2',
     slots: [
       { id: 'screen', q: [[0.7832, 0.4650], [0.9588, 0.4494], [0.9614, 0.5015], [0.7832, 0.5134]] },
       { id: 'boards', q: [[0.0000, 0.8311], [1.0000, 0.8311], [1.0000, 0.8624], [0.0000, 0.8624]], tile: true },
