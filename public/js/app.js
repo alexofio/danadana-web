@@ -1,5 +1,5 @@
 import { Game } from './game.js';
-import { mountScene, unmountScene, motionWanted, setMotion, setLook, drawPose, TONES, KIT, PARTS, HAIR, charOf, standSrc } from './scenes.js';
+import { mountScene, unmountScene, warmScenes, motionWanted, setMotion, setLook, drawPose, TONES, KIT, PARTS, HAIR, charOf, standSrc } from './scenes.js';
 import * as snd from './audio.js';
 import { initAds, placeBoards, wearLogo, afterFreeRound, offerReward } from './ads.js';
 import { STRINGS, getLang, setLang } from './i18n.js';
@@ -53,7 +53,15 @@ function showBest() {
 }
 
 function show(id) {
+  // Leaving the round by any road (back, an error, an advert, a refusal) ends its sound, its clip and its drawing loop.
+  // Before 24 Dec 2026 only the back button did, so the scene's sound could carry on over the home screen.
+  if (id !== 'game') quietGame();
   document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id));
+}
+function quietGame() {
+  snd.stopAmbient();
+  unmountScene($('#stage'));
+  if (game) { game.destroy(); game = null; }
 }
 
 function newSeed() {
@@ -374,12 +382,17 @@ async function handIn(p, quiet = false) {
   $('#resBest').textContent = res.rank ? `${t('place')} ${res.rank} ${t('of')} ${res.players} · ${t('best_today')}: ${res.best}` : '';
   if (isLocal) window.__lastRanked = res;
 }
+let starting = false; // one round request at a time: a second tap while the first is on its way must not open another round
 async function startRanked() {
+  if (starting) return;
   $('#errHome').textContent = '';
   if (!campaign) return;
   if (!player) { $('#btnSignin').click(); return; }
   const b = $('#btnRanked');
+  starting = true;
   b.disabled = true;
+  $('#xcPlay').disabled = true;
+  $('#btnAgain').disabled = true;
   try {
     const r = await api('/rounds', { method: 'POST', body: { campaign: campaign.code, env: canPick() ? env : undefined } });
     $('#walBal').textContent = Number(r.balance).toLocaleString('en');
@@ -389,7 +402,10 @@ async function startRanked() {
   } catch (e) {
     if (e.code === 'no_tokens' && offerReward()) { show('home'); } else if (e.code === 'no_tokens' && campaign.sell === false) { show('home'); $('#errHome').textContent = t('err_no_tokens_free'); } else if (e.code === 'no_tokens') { $('#btnWallet').click(); setTimeout(() => { $('#errWallet').textContent = errText(e); }, 600); } else { show('home'); $('#errHome').textContent = errText(e); }
   } finally {
+    starting = false;
     b.disabled = false;
+    $('#btnAgain').disabled = false;
+    if (isChallenge()) drawChallenge(); else $('#xcPlay').disabled = false;
   }
 }
 
@@ -412,6 +428,7 @@ function drawPlaces() {
   });
   if (!open.includes(env) && env !== 'mtaani') { env = 'mtaani'; document.querySelectorAll('[data-env]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.env === env))); }
   $('#pickHint').hidden = !open.length;
+  warmScenes(['mtaani', ...open]); // fetched ahead, so a round opens on its own place at once
 }
 const isChallenge = () => !!(campaign && campaign.dailyTokens);
 function boardShell(tab) {
@@ -551,9 +568,12 @@ function drawChallenge() {
   btn.textContent = !player ? t('xc_join') : canPick() ? `${t('xc_play')} · ${t(env)}` : t('xc_play');
   drawPlaces();
   const rounds = player && wal ? Math.floor(wal.balance / campaign.roundTokens) : null;
+  const adLeft = wal && wal.adReward ? wal.adReward.left : 0;
   $('#xcSub').textContent = !ok ? t('xc_country') : !live ? t(campaign.status === 'closed' ? 'xc_over' : 'not_open')
     : !player ? t('xc_free').replace('{n}', campaign.dailyTokens)
-    : rounds === null ? '' : t('xc_left').replace('{tok}', num(wal.balance)).replace('{r}', rounds);
+    : rounds === null ? '' : rounds > 0 ? t('xc_left').replace('{tok}', num(wal.balance)).replace('{r}', rounds)
+    : adLeft > 0 ? t('xc_out_ad').replace('{n}', wal.adReward.tokens) : t('xc_out');
+  if (player && live && ok && rounds === 0) btn.textContent = adLeft > 0 ? t('xc_watch') : t('xc_play');
   $('#xcBoard').hidden = !ok;
   // The card is the way into the challenge: the plain ranked button and its board button step aside.
   $('#btnRanked').hidden = true;

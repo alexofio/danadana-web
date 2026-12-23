@@ -60,12 +60,36 @@ export function setMotion(on) {
   } catch {}
 }
 
+// Scene pictures fetched ahead of the round (24 Dec 2026), so a round opens on its own place at once.
+const warmed = new Set();
+export function warmScenes(envs) {
+  for (const e of envs) {
+    const s = SCENES[e];
+    if (!s || warmed.has(s.still)) continue;
+    warmed.add(s.still);
+    const i = new Image();
+    i.decoding = 'async';
+    i.src = s.still;
+  }
+}
+
 export function mountScene(stage, env) {
   const s = SCENES[env] || SCENES.mtaani;
   const img = stage.querySelector('img');
   const v = stage.querySelector('video');
   stage.classList.remove('live');
-  if (img.getAttribute('src') !== s.still) img.src = s.still;
+  stage.dataset.scene = SCENES[env] ? env : 'mtaani'; // the place's own colours sit behind the picture
+  if (img.getAttribute('src') !== s.still) {
+    // Another place: the last place's picture and clip must not show for a moment. Both are hidden until the new
+    // picture has arrived; the clip is emptied so its last frame can't return.
+    stage.classList.add('swap');
+    if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); }
+    const shown = () => { if (img.getAttribute('src') === s.still) stage.classList.remove('swap'); };
+    img.onload = shown;
+    img.onerror = shown;
+    img.src = s.still;
+    if (img.complete && img.naturalWidth) shown();
+  } else stage.classList.remove('swap');
   v.pause();
   if (!motionWanted()) {
     if (v.getAttribute('src')) {
