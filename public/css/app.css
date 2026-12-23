@@ -339,4 +339,5 @@ body {
 .xc .link { justify-self: start; color: #ffd9a8; }
 .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0; }
 .tabs button { font: inherit; font-size: 14px; font-weight: 700; padding: 10px 4px; border-radius: 99px; border: 1px solid var(--line); background: var(--navy-2); color: var(--muted); min-width: 0; }
-.tabs button[aria-selected="true"] { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
+.tabs button[aria-selected="true"], .tabs button[aria-pressed="true"] { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
+.chenvs { margin: 0 0 10px; }

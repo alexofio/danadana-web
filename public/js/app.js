@@ -75,7 +75,7 @@ let last = null; // how the round on screen was started, for "play again"
 function start(opts = {}) {
   const ranked = opts.round || null;
   const chal = opts.challenge || null; // a challenge between friends: the seed comes from the server, same for all
-  const playEnv = ranked ? ranked.env : chal ? chal.env : env;
+  const playEnv = ranked ? ranked.env : chal ? chal.env : 'mtaani'; // practice stays on the street; the place picked on home is for the challenge
   last = ranked ? 'ranked' : chal ? 'challenge' : 'practice';
   $('#btnRoom').hidden = !chal;
   $('#btnAgain').hidden = !!chal;
@@ -381,7 +381,7 @@ async function startRanked() {
   const b = $('#btnRanked');
   b.disabled = true;
   try {
-    const r = await api('/rounds', { method: 'POST', body: { campaign: campaign.code } });
+    const r = await api('/rounds', { method: 'POST', body: { campaign: campaign.code, env: canPick() ? env : undefined } });
     $('#walBal').textContent = Number(r.balance).toLocaleString('en');
     if (wal) wal.balance = Number(r.balance);
     refreshWallet().catch(() => {}); // the balance decides whether full-page adverts show
@@ -400,6 +400,19 @@ function prizeText(p) {
 // A free daily challenge (Christmas Challenge) shows three boards: the challenge today, today's free-play board, and
 // the best of the whole campaign. Any other campaign shows its day board alone, as before.
 let brdTab = 'ch';
+// May this visitor pick the place for a challenge round? Only where the campaign says so and it is open to them.
+const canPick = () => !!(campaign && campaign.pickEnv && campaign.available !== false && campaign.status === 'live');
+function drawPlaces() {
+  const open = canPick() ? campaign.envs || [] : [];
+  document.querySelectorAll('[data-env]').forEach((b) => {
+    const e = b.dataset.env;
+    if (e === 'mtaani') return;
+    b.disabled = !open.includes(e);
+    const tag = b.querySelector('.tag'); tag.dataset.t = b.disabled ? 'tag_ranked' : 'tag_ch'; tag.textContent = t(tag.dataset.t);
+  });
+  if (!open.includes(env) && env !== 'mtaani') { env = 'mtaani'; document.querySelectorAll('[data-env]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.env === env))); }
+  $('#pickHint').hidden = !open.length;
+}
 const isChallenge = () => !!(campaign && campaign.dailyTokens);
 function boardShell(tab) {
   brdTab = tab;
@@ -452,7 +465,7 @@ async function openBoard() {
   let b;
   try { b = (await api(`/leaderboard?campaign=${encodeURIComponent(campaign.code)}`)).board; } catch (e) { if (brdTab === 'ch') { $('#brdMe').textContent = ''; $('#errBoard').textContent = errText(e); } return; }
   if (brdTab !== 'ch') return;
-  $('#brdMeta').textContent = `${t('env_today')}: ${t(b.env)}. ${b.closed ? t('board_closed') : t('board_rule')}`;
+  $('#brdMeta').textContent = `${campaign.pickEnv ? t('board_any') : `${t('env_today')}: ${t(b.env)}.`} ${b.closed ? t('board_closed') : t('board_rule')}`;
   $('#brdMe').textContent = b.me && b.me.rank ? `${t('board_me')}: ${b.me.rank} ${t('of')} ${b.me.players} · ${t('best_today')}: ${b.me.best}` : t('board_me_none');
   const ol = $('#brdList');
   if (!b.top.length) {
@@ -491,10 +504,11 @@ async function openBoard() {
 
 document.querySelectorAll('[data-env]').forEach((b) =>
   b.addEventListener('click', () => {
-    if (b.disabled) return; // free practice is on the street only; the other places are played in ranked rounds
+    if (b.disabled) return; // free practice is on the street only; the other places open when the challenge lets the player pick
     env = b.dataset.env;
     document.querySelectorAll('[data-env]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     showBest();
+    if (isChallenge()) drawChallenge();
   }),
 );
 document.querySelectorAll('[data-lang]').forEach((b) =>
@@ -534,7 +548,8 @@ function drawChallenge() {
   const btn = $('#xcPlay');
   btn.hidden = !ok;
   btn.disabled = !live;
-  btn.textContent = !player ? t('xc_join') : t('xc_play');
+  btn.textContent = !player ? t('xc_join') : canPick() ? `${t('xc_play')} · ${t(env)}` : t('xc_play');
+  drawPlaces();
   const rounds = player && wal ? Math.floor(wal.balance / campaign.roundTokens) : null;
   $('#xcSub').textContent = !ok ? t('xc_country') : !live ? t(campaign.status === 'closed' ? 'xc_over' : 'not_open')
     : !player ? t('xc_free').replace('{n}', campaign.dailyTokens)
@@ -608,6 +623,7 @@ function showAccount() {
   $('#rankedSub').textContent = !campaign ? t('soon') : !live ? t('not_open') : !player ? t('signin_first') : `${t('env_today')}: ${t(campaign.envOfDay)}`;
   $('#btnBoard').hidden = !(player && campaign);
   drawChallenge();
+  drawPlaces();
   if (player && campaign && campaign.available !== false) refreshWallet().catch(() => {});
 }
 function step(id) {
@@ -968,11 +984,16 @@ function wantName(form, input, errEl) {
   return true;
 }
 $('#chName').addEventListener('submit', async (ev) => { ev.preventDefault(); if (await saveChName($('#inChName'), $('#errChName'))) $('#chName').hidden = true; });
+let chEnv = 'mtaani'; // the place the host picks for a new challenge
+document.querySelectorAll('[data-chenv]').forEach((b) => b.addEventListener('click', () => {
+  chEnv = b.dataset.chenv;
+  document.querySelectorAll('[data-chenv]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+}));
 async function newChallenge(mode, btn) {
   if (wantName($('#chName'), $('#inChName'), $('#errChName'))) return;
   $('#errChal').textContent = '';
   btn.disabled = true;
-  try { enterRoom(await chPost('', { mode })); } catch (e) { $('#errChal').textContent = errText(e); } finally { btn.disabled = false; }
+  try { enterRoom(await chPost('', { mode, env: chEnv })); } catch (e) { $('#errChal').textContent = errText(e); } finally { btn.disabled = false; }
 }
 $('#chLive').addEventListener('click', (ev) => newChallenge('live', ev.currentTarget));
 $('#chOpen').addEventListener('click', (ev) => newChallenge('open', ev.currentTarget));
@@ -1024,7 +1045,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && on
 function drawRoom() {
   const c = room, over = c.status === 'done' || c.status === 'void';
   $('#rmCode').textContent = c.code;
-  $('#rmMode').textContent = t(c.mode === 'live' ? 'ch_live' : 'ch_open');
+  $('#rmMode').textContent = `${t(c.mode === 'live' ? 'ch_live' : 'ch_open')} · ${t(c.env || 'mtaani')}`;
   const win = c.players.find((p) => p.winner);
   $('#rmWin').hidden = !over;
   $('#rmWin').textContent = c.status === 'void' ? t('ch_void') : win ? (win.me ? t('ch_you_won') : t('ch_won').replace('{n}', win.name || '')) : '';

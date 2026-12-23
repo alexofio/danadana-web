@@ -56,6 +56,7 @@
         <strong data-t="uwanjani"></strong><small data-t="uwanjani_d"></small>
       </button>
     </div>
+    <p class="hint" id="pickHint" data-t="pick_hint" hidden></p>
 
     <button id="btnWallet" class="wallet" hidden>
       <span><small data-t="tokens"></small><b id="walBal">0</b></span>
@@ -277,6 +278,11 @@
     </form>
     <p class="err" id="errChName" role="alert"></p>
     <h2 class="label" data-t="ch_new"></h2>
+    <div class="tabs chenvs" role="group">
+      <button data-chenv="mtaani" aria-pressed="true" data-t="mtaani"></button>
+      <button data-chenv="ufukweni" aria-pressed="false" data-t="ufukweni"></button>
+      <button data-chenv="uwanjani" aria-pressed="false" data-t="uwanjani"></button>
+    </div>
     <div class="chmodes">
       <button id="chLive" class="btn ghost chmode"><span data-t="ch_live"></span><small data-t="ch_live_d"></small></button>
       <button id="chOpen" class="btn ghost chmode"><span data-t="ch_open"></span><small data-t="ch_open_d"></small></button>
