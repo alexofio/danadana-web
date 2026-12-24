@@ -347,3 +347,12 @@ body {
 .tabs button { font: inherit; font-size: 14px; font-weight: 700; padding: 10px 4px; border-radius: 99px; border: 1px solid var(--line); background: var(--navy-2); color: var(--muted); min-width: 0; }
 .tabs button[aria-selected="true"], .tabs button[aria-pressed="true"] { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
 .chenvs { margin: 0 0 10px; }
+
+/* Home screen spacing (24 Dec 2026): on a full screen the column used to squeeze its rows, so a two-line message ran
+   into the score board below it. Rows keep their own height; the message is a centred note that takes no room when empty. */
+#home > * { flex-shrink: 0; }
+#errHome { min-height: 0; padding: 10px 14px; border-radius: 12px; background: rgba(255, 122, 122, 0.1); text-align: center; font-size: 14px; line-height: 1.4; }
+#errHome:empty { display: none; }
+#pickHint { text-align: center; font-size: 13px; line-height: 1.45; }
+#home .best { margin: 0; }
+#freeBoard { margin-top: 8px; }
